@@ -244,31 +244,38 @@ function pathFn(pts) {
   return t => { const d = t * T; let i = 1; while (i < L.length - 1 && L[i] < d) i++; const k = (d - L[i - 1]) / ((L[i] - L[i - 1]) || 1); return pts[i - 1].clone().lerp(pts[i], k); };
 }
 def('safetypin', 'Safety pin', 'Length', 'Wire', o => {
-  // closed safety pin: a 1½-turn spring coil, the clasp bar and the pin bar running to a pressed-metal cap.
-  // The cap is a thin sheet folded over the head end (rounded end, open channel underneath) with a notch on the
-  // pin side where the point tucks in; both wire ends finish inside it.
-  const len = 1.9 + o.amount * 1.3, r = .026 + o.thick * .03, cx = -len / 2, cr = .16, hx = len / 2 - .2, Rc = .22 + r * .6, Ri = .07, Lc = .3, dz = r * 1.25;
-  const A = [], N = 90, turns = 1.5;
+  // closed safety pin: a 1½-turn spring coil, two bars that spread from the coil to a wide pressed-metal cap.
+  // The cap is a puffy rounded hood: a full front sheet over the head end with an oval opening curling in,
+  // a curved lip where the front sheet stops, and a back plate below it that the bars run in over.
+  const len = 1.9 + o.amount * 1.3, r = .026 + o.thick * .03, cr = .115 + r * 1.2, cx = -len / 2 + cr, Rc = .3 + r * .8, Lc = .6, hx = len / 2 - Rc, dz = r * 1.2;
+  const yb = Rc * .66;
+  const A = [], N = 96, turns = 1.5;
   for (let i = 0; i <= N; i++) { const f = i / N, a = -Math.PI / 2 - f * turns * TAU; A.push(new V3(cx + Math.cos(a) * cr, Math.sin(a) * cr, -dz + 2 * dz * f)); }
-  A.push(new V3(hx - .06, (Rc + Ri) / 2, 0));
-  const clasp = tube(pathFn(A), r, false, 300, 20);
-  const p0 = new V3(cx, -cr, -dz), p1 = new V3(hx - .1, -(Rc + Ri) / 2, 0);
-  const pin = tube(pathFn([p0, p1]), r, false, 40, 20);
-  const dir = p1.clone().sub(p0).normalize(), tip = new THREE.ConeGeometry(r, .14, 20, 1, true);
-  tip.translate(0, .07, 0); tip.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), dir)); tip.translate(p1.x, p1.y, p1.z);
-  // the cap: sheet folded over the head into a thick rounded U, its two legs swallowing the bar ends,
-  // with the U-shaped opening between them
-  const Tz = r * 1.9 + .03, rr = Tz * .92, xi = -.03, ox = (Rc - Lc) / 2, BB = (Rc + Lc) / 2 + .06;
+  A.push(new V3(cx + .12, cr, dz * .6), new V3(hx - Lc * .3, yb, 0));
+  const clasp = tube(pathFn(A), r, false, 320, 20);
+  const p0 = new V3(cx, -cr, -dz), pm = new V3(cx + .12, -cr, -dz * .6), p1 = new V3(hx - Lc * .25, -yb, 0);
+  const pin = tube(pathFn([p0, pm, p1]), r, false, 80, 20);
+  const dir = p1.clone().sub(pm).normalize(), tip = new THREE.ConeGeometry(r, .12, 20, 1, true);
+  tip.translate(0, .06, 0); tip.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), dir)); tip.translate(p1.x, p1.y, p1.z);
+  const Tz = r * 1.6 + .055, rr = Tz * .85, ox = (Rc - Lc) / 2, BB = (Rc + Lc) / 2 + .08, zc = -r * 1.15;
+  const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * .25; };
   const capD = (x, y, z) => {
-    const out = x > 0 ? Math.hypot(x, y) - Rc : Math.max(Math.abs(y) - Rc, -(x + Lc));
-    const inn = x > xi ? Math.hypot(x - xi, y) - Ri : Math.abs(y) - Ri;
-    const d2 = Math.max(out, -inn), dzz = Math.abs(z) - Tz;
-    return Math.hypot(Math.max(d2 + rr, 0), Math.max(dzz + rr, 0)) + Math.min(Math.max(d2 + rr, dzz + rr), 0) - rr;
+    const w = Rc * (1 - .03 * Math.max(0, -x) / Lc); // a touch narrower toward the bars
+    const d2 = x > 0 ? Math.hypot(x, y) - Rc : Math.max(Math.abs(y) - w, -(x + Lc));
+    const zz = Math.abs(z + (z > 0 ? 0 : 0)) - Tz * (z > 0 ? 1 : .7);
+    let d = Math.hypot(Math.max(d2 + rr, 0), Math.max(zz + rr, 0)) + Math.min(Math.max(d2 + rr, zz + rr), 0) - rr;
+    // front sheet stops at a curved lip; below it only the back plate remains
+    const xl = -Lc * .82 + .1 * (y / Rc) + .2 * (y / Rc) * (y / Rc);
+    d = smax(d, xl - x, .05);
+    // the oval opening where the sheet curls in, sunk deep into the hood
+    const ex = (x + .06) / .2, ey = (y - Rc * .12) / .095, eo = (Math.hypot(ex, ey) - 1) * .095;
+    d = smax(d, -Math.max(eo, -Tz * .35 - z), .035);
+    return d;
   };
-  const cap = fieldMesh(Math.round(64 * (o.q || 1)), BB, (D, N, wd) => {
+  const cap = fieldMesh(Math.round(80 * (o.q || 1)), BB, (D, N, wd) => {
     for (let zi = 0; zi < N; zi++) for (let yi = 0; yi < N; yi++) for (let xi = 0; xi < N; xi++) D[xi + yi * N + zi * N * N] = -capD(wd(xi) + ox, wd(yi), wd(zi));
   });
-  cap.translate(hx - ox, 0, 0);
+  cap.translate(hx + ox, 0, 0);
   return merge([clasp, pin, tip, cap]);
 });
 def('asterisk', 'Puffy asterisk', 'Arms', 'Puffiness', o => {
@@ -1144,7 +1151,7 @@ const opt = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${
 function renderEditor(light) {
   const o = S.objects.find(x => x.id === sel);
   if (!o) { $('ed').innerHTML = '<p class="empty">Click an object on the stage or in the list to edit its shape, finish and motion.</p>'; return; }
-  if (light) { for (const el of $('ed').querySelectorAll('[data-k]')) { const k = el.dataset.k; let v; if (k.startsWith('pos')) v = o.pos[+k[3]]; else if (k.startsWith('rot')) v = o.rot[+k[3]]; else v = o[k]; if (v === undefined || document.activeElement === el) continue; el.value = v; const out = el.parentElement.querySelector('output'); if (out) out.textContent = k.startsWith('rot') ? Math.round(v) + '°' : (+v).toFixed(2); } return; }
+  if (light) { for (const el of $('ed').querySelectorAll('[data-k]')) { const k = el.dataset.k; let v; if (k.startsWith('pos')) v = o.pos[+k[3]]; else if (k.startsWith('rot')) v = o.rot[+k[3]]; else v = o[k]; if (v === undefined || document.activeElement === el) continue; el.value = v; const out = (el.closest('.row') || el.parentElement).querySelector('output'); if (out) out.textContent = k.startsWith('rot') ? Math.round(v) + '°' : (+v).toFixed(2); } return; }
   const s = SH[o.shape];
   $('ed').innerHTML = `
     <div class="row full"><label for="e-shape">Shape</label><select id="e-shape" data-k="shape">${opt(Object.fromEntries(allShapes().map(i => [i, SH[i].name])), o.shape)}</select></div>
@@ -1166,7 +1173,7 @@ $('ed').addEventListener('input', e => {
   let v = el.type === 'range' ? +el.value : el.value;
   if (k.startsWith('pos')) o.pos[+k[3]] = v; else if (k.startsWith('rot')) o.rot[+k[3]] = v; else o[k] = v;
   if (k === 'finish') { o.color = v === 'fur' ? FUR_COLS[Math.random() * FUR_COLS.length | 0] : FIN[v].color; }
-  const out = el.parentElement.querySelector('output'); if (out) out.textContent = k.startsWith('rot') ? Math.round(v) + '°' : k === 'speed' ? v : (+v).toFixed(2);
+  const out = (el.closest('.row') || el.parentElement).querySelector('output'); if (out) out.textContent = k.startsWith('rot') ? Math.round(v) + '°' : k === 'speed' ? v : (+v).toFixed(2);
   buildVisual(o); if (k === 'shape' || k === 'finish') { renderEditor(); renderList(); attachGizmo(); } else if (k === 'color') renderList();
   commitSoon();
 });
@@ -1175,7 +1182,7 @@ $('ed').addEventListener('input', e => {
 const sceneKeys = ['loop', 'orbit', 'exposure', 'grain', 'gsize', 'gcol', 'vig', 'sparkles', 'envI', 'envRot', 'key', 'keyEl', 'shadows', 'glow', 'glowThr', 'glowR', 'floor', 'floorOp', 'floorY', 'bgMode', 'bg1', 'bg2', 'bg3', 'fmt', 'fill', 'autofit', 'tilt', 'dot'];
 const BG_LABELS = { solid: ['Colour'], linear: ['Top', 'Middle', 'Bottom'], radial: ['Centre', 'Edge'], glow: ['Base', 'Glow'] };
 function syncScene() {
-  for (const k of sceneKeys) { const el = $(k); if (el.type === 'checkbox') el.checked = !!S[k]; else el.value = S[k]; const out = k === 'fill' ? $('fillOut') : k === 'tilt' ? $('tiltOut') : k === 'dot' ? $('dotOut') : el.parentElement.querySelector('output'); if (out) out.textContent = k === 'loop' ? S[k] + ' s' : k === 'orbit' ? (S[k] ? S[k] + ' turn' + (S[k] > 1 ? 's' : '') : 'Off') : k === 'envRot' || k === 'keyEl' ? Math.round(S[k]) + '°' : k === 'gsize' ? (+S[k]).toFixed(1) + ' px' : k === 'fill' ? Math.round(S[k] * 100) + '%' : k === 'tilt' ? Math.round(S[k]) + '°' : k === 'dot' ? (+S[k]).toFixed(1) + ' px' : (+S[k]).toFixed(2); }
+  for (const k of sceneKeys) { const el = $(k); if (el.type === 'checkbox') el.checked = !!S[k]; else el.value = S[k]; const out = k === 'fill' ? $('fillOut') : k === 'tilt' ? $('tiltOut') : k === 'dot' ? $('dotOut') : (el.closest('.row') || el.parentElement).querySelector('output'); if (out) out.textContent = k === 'loop' ? S[k] + ' s' : k === 'orbit' ? (S[k] ? S[k] + ' turn' + (S[k] > 1 ? 's' : '') : 'Off') : k === 'envRot' || k === 'keyEl' ? Math.round(S[k]) + '°' : k === 'gsize' ? (+S[k]).toFixed(1) + ' px' : k === 'fill' ? Math.round(S[k] * 100) + '%' : k === 'tilt' ? Math.round(S[k]) + '°' : k === 'dot' ? (+S[k]).toFixed(1) + ' px' : (+S[k]).toFixed(2); }
   const lab = BG_LABELS[S.bgMode] || []; ['bg1', 'bg2', 'bg3'].forEach((k, i) => { $(k + 'Row').hidden = !lab[i]; if (lab[i]) $(k + 'Row').querySelector('label').textContent = lab[i]; });
   $('bgPresets').querySelectorAll('button').forEach((b, i) => { const p = BG_PRESETS[i], on = S.bgMode === p[1] && S.bg1 === p[2] && (!p[3] || S.bg2 === p[3]) && (!p[4] || S.bg3 === p[4]); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
@@ -1392,12 +1399,74 @@ function commitOut(out) {
 document.addEventListener('keydown', e => { const out = e.target.closest && e.target.closest('.row output'); if (!out) return; if (e.key === 'Enter') { e.preventDefault(); out.blur(); } else if (e.key === 'Escape') { out.contentEditable = 'false'; out.blur(); } e.stopPropagation(); }, true);
 document.addEventListener('focusout', e => { const out = e.target.closest && e.target.closest('.row output'); if (out && out.isContentEditable) commitOut(out); });
 
-// tick sliders: keep the tick spacing and the blue fill in step with each slider's width and value
-const TICKS = 24;
-function paintSlider(el) {
-  const w = el.clientWidth; if (!w) return; const span = w - 12, g = span / TICKS, f = (+el.value - +el.min) / ((+el.max - +el.min) || 1);
-  const p = Math.round((f * span + 2) * 10) / 10 + 'px', gs = g.toFixed(3) + 'px';
-  if (el._p !== p || el._g !== gs) { el._p = p; el._g = gs; el.style.setProperty('--p', p); el.style.setProperty('--g', gs); el.style.setProperty('--g6', (g * 6).toFixed(3) + 'px'); }
+// wake sliders: each range input becomes a row of thin bars, solid up to the value and faint after it.
+// Every bar the value sweeps past takes a little energy from how fast it moved and springs up, then all of it
+// decays at one rate, so the tallest bars are always at the hand and the run tails off behind it.
+const WK_PITCH = 5, WK_MOTION = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wkFrac = el => clamp((+el.value - +el.min) / ((+el.max - +el.min) || 1), 0, 1);
+function wakeify(el) {
+  if (el._wk) return el._wk;
+  const wrap = document.createElement('span'), tr = document.createElement('span');
+  wrap.className = 'wks'; tr.className = 'wks-track'; tr.setAttribute('aria-hidden', 'true');
+  el.parentNode.insertBefore(wrap, el); wrap.append(tr, el);
+  const st = el._wk = { wrap, tr, bars: [], energy: new Float32Array(0), at: wkFrac(el), lit: -2, down: false, lastX: 0, lastT: 0, speed: 0, raf: 0 };
+  const layout = () => {
+    const w = tr.clientWidth; if (!w) return; const n = Math.max(8, Math.floor((w + 3) / WK_PITCH));
+    if (n === st.bars.length) return;
+    tr.textContent = ''; st.bars = []; st.energy = new Float32Array(n); st.lit = -2;
+    for (let i = 0; i < n; i++) { const b = document.createElement('span'); b.className = 'wks-bar'; tr.append(b); st.bars.push(b); }
+    wkPaint(el);
+  };
+  st.layout = layout; new ResizeObserver(layout).observe(tr); layout();
+  const setFromX = x => {
+    const r = tr.getBoundingClientRect(), f = clamp((x - r.left) / (r.width || 1), 0, 1), old = el.value;
+    el.value = +el.min + f * (+el.max - +el.min);
+    if (el.value !== old) el.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  wrap.addEventListener('pointerdown', e => {
+    if (e.button) return; e.preventDefault(); try { wrap.setPointerCapture(e.pointerId); } catch (_) { }
+    st.down = true; st.lastX = e.clientX; st.lastT = performance.now(); st.speed = 0; el.focus({ preventScroll: true, focusVisible: false }); setFromX(e.clientX);
+  });
+  wrap.addEventListener('pointermove', e => {
+    if (!st.down) return; const now = performance.now(), dt = Math.max(.008, (now - st.lastT) / 1000);
+    st.speed = st.speed * .5 + Math.abs(e.clientX - st.lastX) / dt * .5; st.lastX = e.clientX; st.lastT = now; setFromX(e.clientX);
+  });
+  const up = () => { if (!st.down) return; st.down = false; el.dispatchEvent(new Event('change', { bubbles: true })); };
+  wrap.addEventListener('pointerup', up); wrap.addEventListener('pointercancel', () => { st.down = false; });
+  return st;
 }
-document.addEventListener('input', e => { if (e.target.type === 'range') paintSlider(e.target); });
-(function sliderLoop() { document.querySelectorAll('#panel input[type=range]').forEach(paintSlider); setTimeout(sliderLoop, 120); })();
+function wkPaint(el) {
+  const st = el._wk, n = st.bars.length; if (!n) return; const lit = Math.round(wkFrac(el) * (n - 1)), any = +el.value > +el.min || +el.min < 0;
+  const L = any ? lit : -1; if (L === st.lit) return; st.lit = L;
+  for (let i = 0; i < n; i++) st.bars[i].toggleAttribute('data-on', i <= L);
+}
+function wkLoop(st) {
+  if (st.raf) return; let prev = performance.now();
+  const run = now => {
+    const dt = Math.min(.05, (now - prev) / 1000), fall = Math.exp(-dt * 6.5); prev = now; let live = false;
+    for (let i = 0; i < st.energy.length; i++) {
+      const e0 = st.energy[i]; let e = e0 * fall; if (e < .002) e = 0; else live = true; st.energy[i] = e;
+      if (e0) st.bars[i].style.transform = e ? `scaleY(${(1 + e * 1.6).toFixed(3)})` : '';
+    }
+    st.raf = live || st.down ? requestAnimationFrame(run) : 0;
+  };
+  st.raf = requestAnimationFrame(run);
+}
+// any change of value: wake the bars it swept (a key press is a small quick step), then repaint the fill
+function wkMove(el) {
+  const st = el._wk || wakeify(el), f = wkFrac(el), n = st.bars.length;
+  if (n && WK_MOTION && f !== st.at) {
+    const sp = st.down ? st.speed : 600, push = 1 - Math.exp(-sp / 900);
+    const a = Math.round(st.at * (n - 1)), b = Math.round(f * (n - 1));
+    for (let i = Math.min(a, b); i <= Math.max(a, b); i++) st.energy[i] = Math.max(st.energy[i], push);
+    wkLoop(st);
+  }
+  st.at = f; wkPaint(el);
+}
+document.addEventListener('input', e => { if (e.target.type === 'range' && e.target._wk) wkMove(e.target); });
+new MutationObserver(() => document.querySelectorAll('#panel input[type=range]').forEach(el => el._wk || wakeify(el))).observe($('panel'), { childList: true, subtree: true });
+// sliders made later (the object editor) and values set from code: pick them up and repaint without a wake
+(function sliderLoop() {
+  document.querySelectorAll('#panel input[type=range]').forEach(el => { const st = el._wk || wakeify(el); if (!st.bars.length) st.layout(); const f = wkFrac(el); if (f !== st.at && !st.raf) { st.at = f; } wkPaint(el); });
+  setTimeout(sliderLoop, 120);
+})();

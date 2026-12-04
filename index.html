@@ -45,12 +45,10 @@ body.nopanel aside#panel{transform:translateX(110%);opacity:0;pointer-events:non
 .pbar{flex-basis:100%;display:flex;align-items:center;gap:10px;padding-right:6px}
 .pbar #play{min-width:78px;min-height:36px}
 .pbar .pl0{color:var(--mute);font-size:12px;white-space:nowrap}
-.pbar input[type=range]{flex:1;min-width:0}
 .pbar output{min-width:40px;font-size:12px;color:var(--mute)}
 .pbar #recentre{min-height:36px;margin-left:auto}
 .pbar[hidden]{display:none}
 .fillrow{margin-top:-4px}
-.fillrow input[type=range]{width:100%;min-height:36px}
 .resn{color:var(--mute);margin:-4px 0 0 26px!important;font-size:11px}
 .fitchk{flex-basis:100%;margin:0;font-size:12px}
 .pbar .pl{color:var(--mute);font-size:12px;margin-left:auto}
@@ -75,19 +73,15 @@ summary span{margin-left:auto;text-transform:none;letter-spacing:0}
 .row select{width:100%}
 .row output{display:block;text-align:left;font-variant-numeric:tabular-nums;font-size:12.5px;border:1px solid var(--line2);border-radius:6px;padding:6px 7px;background:var(--field);cursor:text;white-space:nowrap;overflow:hidden}
 .row output:focus{outline:1.5px solid var(--blue);background:rgba(255,255,255,.1)}
-input[type=range]{--g:8px;--g6:48px;--p:0px;--on:#3d7dff;--off:rgba(255,255,255,.26);--offM:rgba(255,255,255,.5);-webkit-appearance:none;appearance:none;width:100%;height:26px;margin:0;cursor:pointer;
-  background:repeating-linear-gradient(90deg,var(--on) 0 2px,transparent 2px var(--g6)) 6px 50%/var(--p) 14px no-repeat,
-    repeating-linear-gradient(90deg,var(--on) 0 2px,transparent 2px var(--g)) 6px 50%/var(--p) 8px no-repeat,
-    repeating-linear-gradient(90deg,var(--offM) 0 2px,transparent 2px var(--g6)) 6px 50%/calc(100% - 12px) 14px no-repeat,
-    repeating-linear-gradient(90deg,var(--off) 0 2px,transparent 2px var(--g)) 6px 50%/calc(100% - 12px) 8px no-repeat}
-input[type=range]::-webkit-slider-runnable-track{height:26px;background:none;border:0}
-input[type=range]::-moz-range-track{height:26px;background:none;border:0}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:24px;margin-top:1px;border-radius:7px;border:1px solid rgba(255,255,255,.24);background:linear-gradient(var(--on),var(--on)) 50% 50%/2px 14px no-repeat,rgba(255,255,255,.13);box-shadow:0 2px 8px rgba(0,0,0,.35);transition:background-color .15s,transform .15s}
-input[type=range]::-moz-range-thumb{width:12px;height:22px;border-radius:7px;border:1px solid rgba(255,255,255,.24);background:linear-gradient(var(--on),var(--on)) 50% 50%/2px 14px no-repeat,rgba(255,255,255,.13);box-shadow:0 2px 8px rgba(0,0,0,.35)}
-input[type=range]:hover::-webkit-slider-thumb{background-color:rgba(255,255,255,.22)}
-input[type=range]:active::-webkit-slider-thumb{transform:scaleY(1.08);background-color:rgba(255,255,255,.26)}
-input[type=range]:focus-visible{outline:none}
-input[type=range]:focus-visible::-webkit-slider-thumb{border-color:var(--blue)}
+/* wake sliders: the real range input sits invisibly under a row of thin bars (drawn by app.js) */
+.wks{position:relative;display:block;width:100%;min-width:0;height:28px;cursor:ew-resize;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.wks>input[type=range]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none;-webkit-appearance:none;appearance:none}
+.wks-track{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.wks-bar{flex:0 0 2px;height:13px;border-radius:1px;background:rgba(255,255,255,.26);transform-origin:50% 50%;will-change:transform;transition:background-color .12s}
+.wks-bar[data-on]{background:var(--ink,#fff)}
+.wks:has(input:focus-visible){outline:1.5px solid var(--blue);outline-offset:3px;border-radius:4px}
+.pbar .wks{flex:1}
+.fillrow .wks{height:36px}
 input[type=color]{width:100%;height:32px;border:1px solid var(--line2);border-radius:6px;background:var(--field);padding:3px}
 textarea{width:100%;font:13px/1.4 "JetBrains Mono",monospace;padding:9px 10px;border-radius:7px;border:1px solid var(--line2);background:var(--field);color:var(--ink);resize:vertical;min-height:60px}
 .chk{display:flex;gap:10px;align-items:center;margin:10px 0}
