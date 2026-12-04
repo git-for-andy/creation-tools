@@ -746,7 +746,7 @@ controls.addEventListener('start', () => { fitGoal = null; });
 function stepFit(dt) {
   if (!gizmo.dragging) refit(false);
   if (!fitGoal) return;
-  const k = 1 - Math.exp(-dt * 7), dir = camera.position.clone().sub(controls.target).normalize();
+  const k = 1 - Math.exp(-dt * 10), dir = camera.position.clone().sub(controls.target).normalize();
   if (fitGoal.dir) dir.lerp(fitGoal.dir, k).normalize();
   const d = camera.position.distanceTo(controls.target); controls.target.lerp(fitGoal.c, k);
   camera.position.copy(controls.target).addScaledVector(dir, d + (fitGoal.d - d) * k);
@@ -888,14 +888,14 @@ $('ed').addEventListener('input', e => {
 const sceneKeys = ['loop', 'orbit', 'exposure', 'grain', 'gsize', 'gcol', 'vig', 'sparkles', 'envI', 'envRot', 'key', 'keyEl', 'shadows', 'glow', 'glowThr', 'glowR', 'floor', 'floorOp', 'floorY', 'bgMode', 'bg1', 'bg2', 'bg3', 'fmt', 'fill', 'autofit'];
 const BG_LABELS = { solid: ['Colour'], linear: ['Top', 'Middle', 'Bottom'], radial: ['Centre', 'Edge'], glow: ['Base', 'Glow'] };
 function syncScene() {
-  for (const k of sceneKeys) { const el = $(k); if (el.type === 'checkbox') el.checked = !!S[k]; else el.value = S[k]; const out = el.parentElement.querySelector('output'); if (out) out.textContent = k === 'loop' ? S[k] + ' s' : k === 'orbit' ? (S[k] ? S[k] + ' turn' + (S[k] > 1 ? 's' : '') : 'Off') : k === 'envRot' || k === 'keyEl' ? Math.round(S[k]) + '°' : k === 'gsize' ? (+S[k]).toFixed(1) + ' px' : k === 'fill' ? Math.round(S[k] * 100) + '%' : (+S[k]).toFixed(2); }
+  for (const k of sceneKeys) { const el = $(k); if (el.type === 'checkbox') el.checked = !!S[k]; else el.value = S[k]; const out = k === 'fill' ? $('fillOut') : el.parentElement.querySelector('output'); if (out) out.textContent = k === 'loop' ? S[k] + ' s' : k === 'orbit' ? (S[k] ? S[k] + ' turn' + (S[k] > 1 ? 's' : '') : 'Off') : k === 'envRot' || k === 'keyEl' ? Math.round(S[k]) + '°' : k === 'gsize' ? (+S[k]).toFixed(1) + ' px' : k === 'fill' ? Math.round(S[k] * 100) + '%' : (+S[k]).toFixed(2); }
   const lab = BG_LABELS[S.bgMode] || []; ['bg1', 'bg2', 'bg3'].forEach((k, i) => { $(k + 'Row').hidden = !lab[i]; if (lab[i]) $(k + 'Row').querySelector('label').textContent = lab[i]; });
   $('bgPresets').querySelectorAll('button').forEach((b, i) => { const p = BG_PRESETS[i], on = S.bgMode === p[1] && S.bg1 === p[2] && (!p[3] || S.bg2 === p[3]) && (!p[4] || S.bg3 === p[4]); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
 for (const k of sceneKeys) $(k).addEventListener('input', e => {
   const el = e.target; S[k] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value;
   if (k === 'bgMode' && S.bgMode !== 'style') { const sb = STYLES[S.style].bg; if (sb[0] !== 'irid') { S.bg1 = sb[1]; S.bg2 = sb[2] || sb[1]; S.bg3 = sb[3] || sb[2] || sb[1]; } }
-  syncScene(); if (k.startsWith('bg')) applyEnv(); if (k === 'fill' || (k === 'autofit' && S.autofit)) refit(true); commitSoon();
+  syncScene(); if (k.startsWith('bg')) applyEnv(); if (k === 'fill') { if (!S.autofit) { S.autofit = true; syncScene(); } refit(true); } else if (k === 'autofit' && S.autofit) refit(true); commitSoon();
 });
 $('bgPresets').innerHTML = BG_PRESETS.map((p, i) => `<button data-i="${i}" title="${esc(p[0])}" aria-label="${esc(p[0])} background"><i style="background:${bgCss(p)}"></i>${esc(p[0])}</button>`).join('');
 $('bgPresets').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const p = BG_PRESETS[+b.dataset.i]; S.bgMode = p[1]; S.bg1 = p[2]; S.bg2 = p[3] || p[2]; S.bg3 = p[4] || p[3] || p[2]; applyEnv(); syncScene(); commit(); });
@@ -903,7 +903,12 @@ $('styleLight').onclick = () => { const st = STYLES[S.style]; for (const k of ST
 $('quality').addEventListener('input', e => { quality = +e.target.value; });
 $('gizmo').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; gizmo.setMode(b.dataset.m); for (const x of $('gizmo').children) x.classList.toggle('on', x === b); });
 function playUI() { $('play').textContent = playing ? 'Pause' : 'Play'; $('play').setAttribute('aria-pressed', !playing); $('rate').querySelectorAll('button').forEach(b => { const on = +b.dataset.r === (S.rate || 1); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
-$('recentre').onclick = () => refit(true, true);
+$('recentre').onclick = () => {
+  // move the group of objects so its centre sits in the middle, face it front on and fit it to the frame
+  const { c } = sceneSphere(); if (c.length() > .01) { for (const o of S.objects) o.pos = [+(o.pos[0] - c.x).toFixed(2), +(o.pos[1] - c.y).toFixed(2), +(o.pos[2] - c.z).toFixed(2)]; rebuildAll(); commit(); }
+  if (!S.autofit) { S.autofit = true; syncScene(); }
+  refit(true, true); status('Centred and fitted to the frame.');
+};
 $('play').onclick = () => { playing = !playing; playUI(); };
 $('rate').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; S.rate = +b.dataset.r; if (!playing) playing = true; playUI(); commit(); });
 

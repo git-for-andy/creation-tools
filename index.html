@@ -47,7 +47,9 @@ body.nopanel aside#panel{transform:translateX(110%);opacity:0;pointer-events:non
 .pbar .pl0{color:var(--mute);font-size:12px;white-space:nowrap}
 .pbar input[type=range]{flex:1;min-width:0}
 .pbar output{min-width:40px;font-size:12px;color:var(--mute)}
-.pbar #recentre{min-height:36px}
+.pbar #recentre{min-height:36px;margin-left:auto}
+.fillrow{margin-top:-4px}
+.fillrow input[type=range]{width:100%;min-height:36px}
 .fitchk{flex-basis:100%;margin:0;font-size:12px}
 .pbar .pl{color:var(--mute);font-size:12px;margin-left:auto}
 .pbar .seg button{min-height:36px;padding:0 10px;color:var(--ink,inherit)}
@@ -151,7 +153,8 @@ body.nopanel #show{display:flex}
 <aside id="panel" class="glass" aria-label="Controls">
   <header class="ph"><b>Three-D Studio</b><button id="hide" title="Hide the panel">Hide <kbd>H</kbd></button>
     <div class="pbar"><button id="play" class="pri" aria-pressed="false">Pause</button><span class="pl">Speed</span><div class="seg" id="rate" role="group" aria-label="Animation speed"><button data-r="0.25">¼×</button><button data-r="0.5">½×</button><button data-r="1">1×</button><button data-r="1.5">1½×</button><button data-r="2">2×</button></div></div>
-    <div class="pbar"><label for="fill" class="pl0">Size in frame</label><input type="range" id="fill" min="0.4" max="1.4" step="0.01"><output></output><button id="recentre" title="Centre the objects and face them front on">Re-centre</button></div>
+    <div class="pbar"><label for="fill" class="pl0">Size in frame</label><output id="fillOut"></output><button id="recentre" title="Move the objects to the middle, face them front on and fit them to the frame">Re-centre</button></div>
+    <div class="pbar fillrow"><input type="range" id="fill" min="0.4" max="1.4" step="0.01" aria-label="Size in frame"></div>
     <label class="chk fitchk"><input type="checkbox" id="autofit"> Keep objects framed as they change</label>
   </header>
   <p class="sub">Drag to orbit. Scroll or pinch to zoom. Click an object to select it.</p>
