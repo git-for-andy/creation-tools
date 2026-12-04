@@ -758,8 +758,13 @@ canvas.addEventListener('pointerup', e => {
 function renderStyles() {
   $('styles').innerHTML = Object.entries(STYLES).map(([k, s]) => `<button class="style${S.style === k ? ' on' : ''}" data-s="${k}" aria-pressed="${S.style === k}"><i style="background:${s.sw}"></i><span>${esc(s.name)}</span></button>`).join('');
 }
-$('styles').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; applyStyleSettings(b.dataset.s); commit(); });
-$('applyStyle').onclick = () => { const f = STYLES[S.style].fin; S.objects.forEach(o => { o.finish = f; o.color = f === 'fur' ? FUR_COLS[Math.random() * FUR_COLS.length | 0] : FIN[f].color; }); rebuildAll(); commit(); };
+// picking a style restyles the whole scene: lighting, background and every object's finish
+const RESIN_COLS = ['#ff4a2a', '#9a4cff', '#ffd21a', '#ff3d7a', '#2ab8ff'];
+$('styles').addEventListener('click', e => {
+  const b = e.target.closest('[data-s]'); if (!b) return; applyStyleSettings(b.dataset.s);
+  const f = STYLES[S.style].fin; S.objects.forEach((o, i) => { if (o.finish === f) return; o.finish = f; o.fx = FIN[f].fx ?? .5; o.color = f === 'fur' ? FUR_COLS[i % FUR_COLS.length] : f === 'resin' ? RESIN_COLS[i % RESIN_COLS.length] : FIN[f].color; });
+  rebuildAll(); commit();
+});
 const TPL_SW = { 'Glass trio': '#3a3a3e', 'Iridescent scatter': 'linear-gradient(135deg,#ff4fd8,#3be6ff,#ffd84a)', 'Lavender pile': 'linear-gradient(135deg,#c9b9ff,#6a66d6)', 'Chrome spirals': 'linear-gradient(135deg,#dfe6ff,#4b5a8a)', 'Fluffy party': 'linear-gradient(135deg,#ff6a1f,#ff6ad5,#7ee03a)', 'Prism band': 'conic-gradient(#ff2030,#ffe820,#30ff60,#20d0ff,#b030ff,#ff2030)', 'Holo nut': 'linear-gradient(135deg,#ff6b8a,#ffd27a,#7dffb0,#7ab8ff)', 'Frosted trio': 'linear-gradient(135deg,#ff5a3a,#ffd41a 50%,#9a4cff)', 'Stone relics': 'linear-gradient(135deg,#c4c1ba 50%,#d9c83a 50%)', 'Stone medallion': 'linear-gradient(135deg,#c4c1ba 50%,#3db83a 50%)', 'Stone crescent': 'linear-gradient(135deg,#c4c1ba 50%,#5b48c8 50%)', 'Chrome thorns': 'linear-gradient(135deg,#e8eeff,#ff9ad8 40%,#3f6ed8 60%)', 'Chrome flames': 'linear-gradient(135deg,#9fd8ff,#c0581a 50%,#f2121c 60%)', 'Neon slime': 'linear-gradient(135deg,#e8e4f4,#3dff6e 40%,#10285e 60%)' };
 $('tpls').innerHTML = Object.keys(TEMPLATES).map(n => `<button data-t="${esc(n)}"><i style="background:${TPL_SW[n]}"></i>${esc(n)}</button>`).join('');
 $('tpls').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { loadTemplate(b.dataset.t); status('Loaded the ' + b.dataset.t + ' template.'); } });
