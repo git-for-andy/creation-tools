@@ -244,22 +244,32 @@ function pathFn(pts) {
   return t => { const d = t * T; let i = 1; while (i < L.length - 1 && L[i] < d) i++; const k = (d - L[i - 1]) / ((L[i] - L[i - 1]) || 1); return pts[i - 1].clone().lerp(pts[i], k); };
 }
 def('safetypin', 'Safety pin', 'Length', 'Wire', o => {
-  // closed safety pin: a 1½-turn spring coil, the clasp bar running to a rounded hook head,
-  // and the straight pin bar whose sharp point tucks inside the head
-  const len = 1.7 + o.amount * 1.4, r = .03 + o.thick * .036, cx = -len / 2, cr = .2, hx = len / 2 - .22, hr = .21, dz = r * 1.25;
-  const A = [], B = [];
-  const turns = 1.5, N = 90;
+  // closed safety pin: a 1½-turn spring coil, the clasp bar and the pin bar running to a pressed-metal cap.
+  // The cap is a thin sheet folded over the head end (rounded end, open channel underneath) with a notch on the
+  // pin side where the point tucks in; both wire ends finish inside it.
+  const len = 1.9 + o.amount * 1.3, r = .026 + o.thick * .03, cx = -len / 2, cr = .16, hx = len / 2 - .2, Rc = .22 + r * .6, Ri = .07, Lc = .3, dz = r * 1.25;
+  const A = [], N = 90, turns = 1.5;
   for (let i = 0; i <= N; i++) { const f = i / N, a = -Math.PI / 2 - f * turns * TAU; A.push(new V3(cx + Math.cos(a) * cr, Math.sin(a) * cr, -dz + 2 * dz * f)); }
-  A.push(new V3(hx, hr, dz));
-  for (let i = 1; i <= 40; i++) { const a = Math.PI / 2 - i / 40 * Math.PI; A.push(new V3(hx + Math.cos(a) * hr, Math.sin(a) * hr, dz)); }
-  A.push(new V3(hx - .24, -hr, dz));
-  const clasp = tube(pathFn(A), r, false, 520, 20);
-  // pin bar from the bottom of the coil to just inside the head, then a tapered point
-  const p0 = new V3(cx, -cr, -dz), p1 = new V3(hx + hr * .55, -hr + r * 2.4, -dz * .2), tipLen = .26;
+  A.push(new V3(hx - .06, (Rc + Ri) / 2, 0));
+  const clasp = tube(pathFn(A), r, false, 300, 20);
+  const p0 = new V3(cx, -cr, -dz), p1 = new V3(hx - .1, -(Rc + Ri) / 2, 0);
   const pin = tube(pathFn([p0, p1]), r, false, 40, 20);
-  const dir = p1.clone().sub(p0).normalize(), tip = new THREE.ConeGeometry(r, tipLen, 20, 1, true);
-  tip.translate(0, tipLen / 2, 0); tip.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), dir)); tip.translate(p1.x, p1.y, p1.z);
-  return merge([clasp, pin, tip]);
+  const dir = p1.clone().sub(p0).normalize(), tip = new THREE.ConeGeometry(r, .14, 20, 1, true);
+  tip.translate(0, .07, 0); tip.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), dir)); tip.translate(p1.x, p1.y, p1.z);
+  // the cap: sheet folded over the head into a thick rounded U, its two legs swallowing the bar ends,
+  // with the U-shaped opening between them
+  const Tz = r * 1.9 + .03, rr = Tz * .92, xi = -.03, ox = (Rc - Lc) / 2, BB = (Rc + Lc) / 2 + .06;
+  const capD = (x, y, z) => {
+    const out = x > 0 ? Math.hypot(x, y) - Rc : Math.max(Math.abs(y) - Rc, -(x + Lc));
+    const inn = x > xi ? Math.hypot(x - xi, y) - Ri : Math.abs(y) - Ri;
+    const d2 = Math.max(out, -inn), dzz = Math.abs(z) - Tz;
+    return Math.hypot(Math.max(d2 + rr, 0), Math.max(dzz + rr, 0)) + Math.min(Math.max(d2 + rr, dzz + rr), 0) - rr;
+  };
+  const cap = fieldMesh(Math.round(64 * (o.q || 1)), BB, (D, N, wd) => {
+    for (let zi = 0; zi < N; zi++) for (let yi = 0; yi < N; yi++) for (let xi = 0; xi < N; xi++) D[xi + yi * N + zi * N * N] = -capD(wd(xi) + ox, wd(yi), wd(zi));
+  });
+  cap.translate(hx - ox, 0, 0);
+  return merge([clasp, pin, tip, cap]);
 });
 def('asterisk', 'Puffy asterisk', 'Arms', 'Puffiness', o => {
   const n = 5 + Math.round(o.amount * 5), r = .16 + o.thick * .12, P = [];
@@ -311,6 +321,30 @@ function fieldMesh(N, B, fill) {
   for (let i = 0; i < n * 3; i += 3) { pos[i] *= B; pos[i + 1] *= B; pos[i + 2] *= B; const l = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1; nor[i] /= l; nor[i + 1] /= l; nor[i + 2] /= l; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); return g;
 }
+def('pretzel', 'Pretzel blob', 'Hole size', 'Thickness', o => {
+  // a warped five-lobed slab, fully rounded at the rim, pierced by three big rounded-triangle holes and one small one,
+  // with a raised fold running across it (a smooth implicit surface, meshed by marching cubes)
+  const N = Math.round(84 * (o.q || 1)), B = 1.45, T = .13 + o.thick * .14, hs = .7 + o.amount * .6, ph = o.seed * TAU;
+  const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
+  const smax = (a, b, k) => -smin(-a, -b, k);
+  const holes = [[.4, 1.75, .26], [.42, 3.85, .25], [.4, 5.95, .27], [.72, 2.85, .075]].map(([r, a, s]) => [Math.cos(a) * r, Math.sin(a) * r, s * (s > .1 ? hs : 1), a]);
+  return fieldMesh(N, B, (D, N, wd) => {
+    for (let zi = 0; zi < N; zi++) for (let yi = 0; yi < N; yi++) for (let xi = 0; xi < N; xi++) {
+      const x = wd(xi), y = wd(yi), z = wd(zi), r = Math.hypot(x, y), th = Math.atan2(y, x);
+      const w = .22 * Math.sin(2 * th + ph) * Math.min(1, r) ** 1.4 + .05 * Math.sin(5 * th) * r * r;   // saddle warp
+      const Rr = 1 + .15 * Math.cos(5 * th + .4);
+      const d2 = r - Rr + T, dz = Math.abs(z - w) - .02;
+      let d = Math.hypot(Math.max(d2, 0), Math.max(dz, 0)) + Math.min(Math.max(d2, dz), 0) - T;
+      // raised fold across the body
+      const ax = -.5, ay = -.72, bx = .66, by = .48, vx = bx - ax, vy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy)));
+      const fx = x - (ax + vx * t), fy = y - (ay + vy * t), fw = w + T * .55 + .08 * Math.sin(t * Math.PI);
+      d = smin(d, Math.hypot(fx, fy, (z - fw) * 1.3) - T * .62, .2);
+      // holes: rounded triangles straight through, with soft lips
+      for (const [hx, hy, hr, ha] of holes) { const qx = x - hx, qy = y - hy, qa = Math.atan2(qy, qx) - ha, qd = Math.hypot(qx, qy) - hr * (1 + (hr > .1 ? .14 : 0) * Math.cos(3 * qa)); d = smax(d, -qd, hr > .1 ? .16 : .05); }
+      D[xi + yi * N + zi * N * N] = -d;
+    }
+  });
+});
 def('membrane', 'Slime web', 'Holes', 'Strand thickness', o => {
   // a stretched liquid web. Strands follow the edges of a warped Voronoi pattern (one hole per cell); hole corners
   // are filleted so holes come out round, every edge carries a rounded bead (crisp rim line), and wide junctions dome up.
@@ -765,6 +799,37 @@ void main(){
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>
 }` });
+// 1-bit dither: black square pixels on flat grey, density from the shading, nothing else
+const ditMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, toneMapped: true, uniforms: stipMat.uniforms,
+  vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader: `uniform sampler2D tCol,tDep,tFlat;uniform vec2 uRes;uniform float uCell;varying vec2 vUv;
+float h2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+vec3 tm(vec3 c){
+#ifdef TONE_MAPPING
+return clamp(toneMapping(c),0.,1.);
+#else
+return clamp(c,0.,1.);
+#endif
+}
+void main(){
+  vec3 paper=vec3(.69),inkc=vec3(.004);
+  vec2 cell=floor(vUv*uRes/uCell),cuv=(cell+.5)*uCell/uRes;
+  float dz=texture2D(tDep,cuv).x;
+  if(dz>=1.){gl_FragColor=vec4(paper,texture2D(tCol,vUv).a);
+  #include <colorspace_fragment>
+  return;}
+  vec4 fl=texture2D(tFlat,cuv);vec3 c=tm(texture2D(tCol,cuv).rgb);float l=pow(dot(c,vec3(.299,.587,.114)),1./2.2);
+  float t=fl.a>.495?(fl.a-.5)/.49:fl.a>.36?l:fl.a/.32;
+  t=clamp(mix(t,l,.25),0.,1.);
+  float dark=smoothstep(.1,.92,1.-t);dark=.045+pow(dark,1.45)*1.08;
+  // a mix of random and ordered thresholds gives the scattered dots and short dashes of print dithering
+  vec2 b=mod(cell,4.);float bay=(mod(b.x+b.y*2.,4.)*4.+mod(b.x*2.+b.y,4.))/16.;
+  float th=mix(h2(cell),bay,.18);
+  vec2 f=fract(vUv*uRes/uCell);float sq=step(.05,f.x)*step(f.x,.95)*step(.05,f.y)*step(f.y,.95);
+  gl_FragColor=vec4(mix(paper,inkc,step(th,dark)),1.);
+  #include <colorspace_fragment>
+}` });
+const ditScene = new THREE.Scene(); ditScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), ditMat)); ditScene.children[0].frustumCulled = false;
 const stipScene = new THREE.Scene(); stipScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), stipMat)); stipScene.children[0].frustumCulled = false;
 const lofiScene = new THREE.Scene(); lofiScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: lofiRT.texture, depthTest: false, depthWrite: false, transparent: true })));
 const ovMat = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { uGrain: { value: .2 }, uVig: { value: .4 }, uTime: { value: 0 }, uGS: { value: 1 }, uCG: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
@@ -913,7 +978,7 @@ function sizeRenderer() {
   if (!override) { const r = $('frame').getBoundingClientRect(), k = Math.min(r.width / fw, r.height / fh), cw = Math.floor(fw * k) + 'px', ch = Math.floor(fh * k) + 'px'; if (canvas.style.width !== cw || canvas.style.height !== ch) { canvas.style.width = cw; canvas.style.height = ch; } }
   if (w !== W || h !== H) { W = w; H = h; renderer.setSize(W, H, false); glowRT.setSize(Math.max(32, W >> 1), Math.max(32, H >> 1)); bloom.setSize(W, H); }
   camera.aspect = fw / fh; camera.updateProjectionMatrix(); ovMat.uniforms.uRes.value.set(W, H); const u = Math.min(fw, fh) / 1080; ovMat.uniforms.uGS.value = Math.max(1, S.gsize * u * W / fw, S.look === 'lofi' ? W / (fw / u * .28) : 0);
-  const rl = $('resNote'); if (rl && !override) { const txt = S.look === 'lofi' ? `Lo-fi: drawn at ${Math.round(fw / u * .28)} × ${Math.round(fh / u * .14)} px and stretched` : `${S.look === 'stipple' ? 'Stipple' : 'Sharp'}: drawn at ${W} × ${H} px`; if (rl.textContent !== txt) rl.textContent = txt; }
+  const rl = $('resNote'); if (rl && !override) { const txt = S.look === 'lofi' ? `Lo-fi: drawn at ${Math.round(fw / u * .28)} × ${Math.round(fh / u * .14)} px and stretched` : `${S.look === 'stipple' ? 'Stipple' : S.look === 'dither' ? 'Dither' : 'Sharp'}: drawn at ${W} × ${H} px`; if (rl.textContent !== txt) rl.textContent = txt; }
 }
 function draw(tt, { transparent = false } = {}) {
   animate(tt); rcam.aspect = camera.aspect; rcam.updateProjectionMatrix();
@@ -923,13 +988,13 @@ function draw(tt, { transparent = false } = {}) {
   if (transparent) { scene.background = null; renderer.setClearColor(0x000000, 0); }
   applyLighting();
   renderer.autoClear = true;
-  if (S.look === 'stipple') { // screen-print: ink shadow, flat colour, cream highlight, stippled between, inked outline
+  if (S.look === 'stipple' || S.look === 'dither') { // screen-print: ink shadow, flat colour, cream highlight, stippled between, inked outline
     if (stipRT.width !== W || stipRT.height !== H) stipRT.setSize(W, H);
     const dw = [floorMirror.material.depthWrite, floorShadow.material.depthWrite]; floorMirror.material.depthWrite = floorShadow.material.depthWrite = false;
     renderer.setRenderTarget(stipRT); renderer.clear(); renderer.render(scene, rcam); renderer.setRenderTarget(null);
     [floorMirror.material.depthWrite, floorShadow.material.depthWrite] = dw; renderFlat();
-    const [fw, fh] = fmtSize(), u = Math.min(fw, fh) / 1080, su = stipMat.uniforms; su.uRes.value.set(W, H); su.uCell.value = Math.max(1.2, S.dot * u * W / fw); su.uLine.value = Math.max(1, 2.6 * u * W / fw); su.uNear.value = rcam.near; su.uFar.value = rcam.far;
-    renderer.clear(); renderer.render(stipScene, ovCam);
+    const [fw, fh] = fmtSize(), u = Math.min(fw, fh) / 1080, su = stipMat.uniforms; su.uRes.value.set(W, H); su.uCell.value = Math.max(1.2, S.dot * (S.look === 'dither' ? 2.4 : 1) * u * W / fw); su.uLine.value = Math.max(1, 2.6 * u * W / fw); su.uNear.value = rcam.near; su.uFar.value = rcam.far;
+    renderer.clear(); renderer.render(S.look === 'dither' ? ditScene : stipScene, ovCam);
   } else if (S.look === 'lofi') { // lo-fi: draw the scene small and stretch it back up, the soft smeared look
     const [fw, fh] = fmtSize(), u = 1080 / Math.min(fw, fh), lw = Math.max(16, Math.round(fw * u * .28)), lh = Math.max(16, Math.round(fh * u * .14));
     if (lofiRT.width !== lw || lofiRT.height !== lh) lofiRT.setSize(lw, lh);
@@ -1124,7 +1189,7 @@ $('bgPresets').addEventListener('click', e => { const b = e.target.closest('[dat
 $('styleLight').onclick = () => { const st = STYLES[S.style]; for (const k of STYLE_KEYS) S[k] = st[k]; syncScene(); commit(); };
 $('quality').value = quality; $('quality').addEventListener('input', e => { quality = +e.target.value; });
 $('gizmo').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; gizmo.setMode(b.dataset.m); for (const x of $('gizmo').children) x.classList.toggle('on', x === b); });
-function lookUI() { $('look').querySelectorAll('button').forEach(b => { const on = b.dataset.v === (S.look || 'sharp'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); $('dotRow').hidden = S.look !== 'stipple'; }
+function lookUI() { $('look').querySelectorAll('button').forEach(b => { const on = b.dataset.v === (S.look || 'sharp'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); $('dotRow').hidden = S.look !== 'stipple' && S.look !== 'dither'; $('dotRow').querySelector('label').textContent = S.look === 'dither' ? 'Pixel size' : 'Dot size'; }
 $('look').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; S.look = b.dataset.v; lookUI(); commit(); });
 function playUI() { spinUI(); lookUI(); $('play').textContent = playing ? 'Pause' : 'Play'; $('play').setAttribute('aria-pressed', !playing); $('rate').querySelectorAll('button').forEach(b => { const on = +b.dataset.r === (S.rate || 1); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
 $('recentre').onclick = () => {
@@ -1164,7 +1229,7 @@ const SYN = [[/\bnuts?\b|\bhex(agon)?(al)?\b|\bbolts?\b|\bwashers?\b/, 'nut'], [
   [/\bscribbl|\bdoodles?\b|\bwires?\b|\bloops? of\b|\bcurly lines?\b/, 'scribble'], [/\barcs?\b|\bmacaroni|\bhorseshoes?\b|\bu[- ]shapes?\b|\belbows?\b/, 'arc'], [/\bcones?\b|\bpyramids?\b|\bspikes?\b/, 'cone'], [/\bpipes?\b|\btubes?\b|\bcylinders?\b/, 'pipe'],
   [/\bcapsules?\b|\bpills?\b/, 'capsule'], [/\bdiamonds?\b|\boctahedr/, 'diamond'], [/\bgems?\b|\bcrystals?\b|\bicosahedr|\bjewels?\b/, 'gem'], [/\bstars?\b/, 'star'], [/\bcross(es)?\b|\bplus( signs?)?\b/, 'cross'], [/\bhearts?\b/, 'heart'],
   [/\bbubbles?\b|\bclusters?\b|\bgrapes?\b|\bfoam balls?\b/, 'bubbles'], [/\bdumbbells?\b|\bbones?\b|\bweights?\b/, 'dumbbell'], [/\bvases?\b|\bbottles?\b|\bjars?\b|\bpots?\b/, 'vase'], [/\bbowls?\b|\bdomes?\b|\bhemispheres?\b|\bhalf[- ]spheres?\b|\bcups?\b/, 'bowl'],
-  [/\bsafety ?pins?\b|\bpins?\b|\bbrooch/, 'safetypin'], [/\bcages?\b|\bframes?\b|\bwireframes?\b|\bpolyhedr/, 'cage'], [/\binfinity|\bfigure[- ]?(8|eight)s?\b|\blemniscate/, 'infinity'], [/\bflowers?\b|\bblooms?\b|\bpetals?\b|\bdaisy|\bdaisies/, 'flower'], [/\bbars?\b|\bstairs?\b|\bsteps?\b|\bcharts?\b/, 'bars'],
+  [/\bpretzels?\b|\bblobs?\b/, 'pretzel'], [/\bsafety ?pins?\b|\bpins?\b|\bbrooch/, 'safetypin'], [/\bcages?\b|\bframes?\b|\bwireframes?\b|\bpolyhedr/, 'cage'], [/\binfinity|\bfigure[- ]?(8|eight)s?\b|\blemniscate/, 'infinity'], [/\bflowers?\b|\bblooms?\b|\bpetals?\b|\bdaisy|\bdaisies/, 'flower'], [/\bbars?\b|\bstairs?\b|\bsteps?\b|\bcharts?\b/, 'bars'],
   [/\bdrops?\b|\bteardrops?\b|\bdroplets?\b|\braindrops?\b/, 'drop'], [/\bjacks?\b|\b3d cross|\batoms?\b|\bmolecules?\b/, 'jack'], [/\brings?\b|\bhoops?\b|\bhalos?\b|\bloops?\b/, 'ring'], [/\bspheres?\b|\bballs?\b|\borbs?\b|\bmarbles?\b|\bbeads?\b|\bplanets?\b|\bcircles?\b/, 'sphere']];
 const FSYN = [[/\bprism|\bacrylic|\bperspex|\blucite/, 'prism'], [/\bholo(graphic)? glass|\bfrosted glass|\bholo frost/, 'holo'], [/\bresin|\bfrosted|\bgumm(y|ies)|\bjelly|\bsoft plastic|\bmatte glass|\bsilicone/, 'resin'], [/\bliquid (chrome|metal|mirror)|\bmirror\b|\bchrome\b|\bmercury|\bpolished/, 'chrome'], [/\bneon|\bslimy?\b|\bglowing\b/, 'neon'], [/\brock(y)?\b|\bcarved|\bconcrete|\bancient|\blimestone|\bweathered|\bstone\b|\bgranite|\bmarble\b(?! ball)/, 'stone'], [/\bglass|\bcrystal(line)?\b|\bclear\b|\btransparent|\bdispers|\bprism/, 'glass'], [/\biridescent|\bholo(graphic)?|\brainbow|\boil ?slick|\bopal|\bpetrol/, 'irid'], [/\blavender|\bpastel|\bmeta\b|\blilac|\blavendar/, 'lavender'], [/\bpearl|\bgradient|\baurora|\bnacre/, 'pearl'], [/\bgold(en)?\b|\bbrass|\bbronze/, 'gold'],
   [/\bspeckl|\bterrazzo|\bfoam\b|\bsponge|\bmarbled\b/, 'speckle'], [/\bfluff|\bfur\b|\bfurry|\bfuzz|\bhairy|\bplush|\bvelvet|\bcuddly|\bpom ?poms?\b/, 'fur'], [/\bmetal(lic)?\b|\bsilver|\bsteel|\bsatin|\bbrushed|\balumin/, 'satin']];
