@@ -964,19 +964,30 @@ $('prompt').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaK
 /* =================== export =================== */
 let dl = null; const status = m => $('st').textContent = m;
 (async () => { if (window.claude && claude.use) { try { dl = await claude.use('downloads'); } catch (e) { dl = null; } } })();
-// phones: offer the share sheet (Save Image / Save Video puts the file in the photo library)
+// phones: get the file into the photo library. Safari can hand files to the share sheet (Save Image / Save Video);
+// Chrome on iPhone usually can't, so images open full screen to press-and-hold, and videos get Chrome's own route.
 function shareCard(blob, name, fallback) {
   const file = new File([blob], name, { type: blob.type || (name.endsWith('.png') ? 'image/png' : 'video/mp4') });
-  if (!(navigator.canShare && navigator.canShare({ files: [file] }))) return false;
+  const canFiles = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
   document.getElementById('shareCard')?.remove();
   const isVid = file.type.startsWith('video'), mb = (blob.size / 1048576).toFixed(1);
   const c = document.createElement('div'); c.id = 'shareCard'; c.className = 'glass'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Save your ' + (isVid ? 'video' : 'image'));
-  c.innerHTML = `<div class="sc-t">${isVid ? 'Video' : 'Image'} ready <span>${mb} MB</span></div><div class="sc-b"><button class="pri" id="scPhotos">Save to Photos</button><button id="scFile">Save as file</button><button id="scX" aria-label="Close">✕</button></div><p class="sc-h">In the share sheet, tap <b>${isVid ? 'Save Video' : 'Save Image'}</b>.</p>`;
+  c.innerHTML = `<div class="sc-t">${isVid ? 'Video' : 'Image'} ready <span>${mb} MB</span></div><div class="sc-b"><button class="pri" id="scPhotos">Save to Photos</button><button id="scFile">Save as file</button><button id="scX" aria-label="Close">✕</button></div><p class="sc-h">${canFiles ? `In the share sheet, tap <b>${isVid ? 'Save Video' : 'Save Image'}</b>.` : isVid ? 'Your browser can’t send videos to Photos directly. Tap <b>Save as file</b>, then in the download bar tap <b>Open in…</b> and choose <b>Save Video</b>.' : 'Opens the image: press and hold it, then tap <b>Save to Photos</b>.'}</p>`;
   document.body.appendChild(c);
-  c.querySelector('#scPhotos').onclick = async () => { try { await navigator.share({ files: [file] }); status('Shared ' + name); c.remove(); } catch (e) { if (e && e.name !== 'AbortError') status('Could not open the share sheet: ' + (e.message || e)); } };
+  const viewer = () => {
+    const url = URL.createObjectURL(blob), v = document.createElement('div'); v.id = 'photoView';
+    v.innerHTML = `<p>Press and hold the image, then tap <b>Save to Photos</b>.</p><img alt="Your Three-D image" src="${url}"><button id="pvX">Done</button>`;
+    document.body.appendChild(v); v.querySelector('#pvX').onclick = () => { v.remove(); URL.revokeObjectURL(url); };
+  };
+  const btn = c.querySelector('#scPhotos');
+  if (isVid && !canFiles) btn.style.display = 'none';
+  btn.onclick = async () => {
+    if (canFiles) { try { await navigator.share({ files: [file] }); status('Shared ' + name); c.remove(); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    if (!isVid) { c.remove(); viewer(); } else { c.remove(); fallback(); }
+  };
   c.querySelector('#scFile').onclick = () => { c.remove(); fallback(); };
   c.querySelector('#scX').onclick = () => c.remove();
-  status((isVid ? 'Video' : 'Image') + ' ready: tap Save to Photos.'); return true;
+  status((isVid ? 'Video' : 'Image') + ' ready.'); return true;
 }
 async function offer(blob, name) {
   if (matchMedia('(pointer: coarse)').matches && shareCard(blob, name, () => offerFile(blob, name))) return;
