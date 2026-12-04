@@ -200,16 +200,43 @@ def('runes', 'Rune stone', 'Glyphs', 'Relief depth', o => {
   return slab(a => base(a) * (1 + (fbm2(Math.cos(a) * 2 + 3, Math.sin(a) * 2, sd) - .5) * .18), (x, y) => rel * sstep(.5, .56, fbm2(x * f * 1.7, y * f * .75, sd + 2)) + (fbm2(x * 5, y * 5, sd) - .5) * .035, .4, 360, 84);
 });
 // glass & resin objects
+// grid surface from a function (i, j) -> [x, y, z, nx, ny, nz]; winding follows the given normals
+function gridGeo(nu, nv, f) {
+  const P = [], N = [];
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const v = f(i / nu, j / nv); P.push(v[0], v[1], v[2]); N.push(v[3], v[4], v[5]); }
+  const idx = [], at = (i, j) => j * (nu + 1) + i, V = k => new V3(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]);
+  const a0 = at(nu >> 1, nv >> 1), e1 = V(at((nu >> 1) + 1, nv >> 1)).sub(V(a0)), e2 = V(at(nu >> 1, (nv >> 1) + 1)).sub(V(a0));
+  const flip = e1.cross(e2).dot(new V3(N[a0 * 3], N[a0 * 3 + 1], N[a0 * 3 + 2])) < 0;
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const A = at(i, j), B = at(i + 1, j), C = at(i + 1, j + 1), D = at(i, j + 1); flip ? idx.push(A, C, B, A, D, C) : idx.push(A, B, C, A, C, D); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(idx); return g;
+}
 def('nut', 'Hex nut', 'Hole size', 'Height', o => {
-  const R = 1, ri = .38 + o.amount * .22, d = .5 + o.thick * .7, s = new THREE.Shape();
-  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + Math.PI / 6; i ? s.lineTo(Math.cos(a) * R, Math.sin(a) * R) : s.moveTo(Math.cos(a) * R, Math.sin(a) * R); } s.closePath();
-  const hole = new THREE.Path(); hole.absarc(0, 0, ri + .05, 0, TAU, true); s.holes.push(hole);
-  const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: .07, bevelSize: .06, bevelSegments: 3, curveSegments: 72, steps: 1 }); g.translate(0, 0, -d / 2);
-  const N = 120, pts = []; for (let i = 0; i <= N; i++) { const z = (i / N - .5) * (d + .1); pts.push(new THREE.Vector2(ri + .05 - .045 * Math.abs(Math.sin(z * 26)), z)); }
-  const th = new THREE.LatheGeometry(pts, 96); th.rotateX(Math.PI / 2); th.computeVertexNormals(); th.scale(1, 1, 1);
-  const thi = th.index ? th.toNonIndexed() : th; const nrm = thi.attributes.normal; for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, -nrm.getX(i), -nrm.getY(i), -nrm.getZ(i));
-  const pos = thi.attributes.position; for (let i = 0; i < pos.count; i += 3) { const ax = pos.getX(i + 1), ay = pos.getY(i + 1), az = pos.getZ(i + 1); pos.setXYZ(i + 1, pos.getX(i + 2), pos.getY(i + 2), pos.getZ(i + 2)); pos.setXYZ(i + 2, ax, ay, az); const bx = nrm.getX(i + 1), by = nrm.getY(i + 1), bz = nrm.getZ(i + 1); nrm.setXYZ(i + 1, nrm.getX(i + 2), nrm.getY(i + 2), nrm.getZ(i + 2)); nrm.setXYZ(i + 2, bx, by, bz); }
-  const outer = g.toNonIndexed(); outer.computeVertexNormals(); return merge([outer, thi]);
+  // ISO-style hex nut, axis along z: hex prism trimmed by a 30-40° cone top and bottom (the arcs on each flat),
+  // flat round bearing faces, countersunk hole mouths and a real 60° helical thread
+  const a = .5, h = .4 + o.thick * .32, rc = a * .955, k = .8, rMaj = .27 + o.amount * .14, P = h / 5.2, rMin = rMaj - P * .54, rCs = rMaj + P * .45, cs = Math.tan(Math.PI / 3), H = h / 2;
+  const parts = [], cn = Math.hypot(k, 1);
+  for (let f = 0; f < 6; f++) {
+    const c0 = f * TAU / 6, t0 = c0 - TAU / 12, nx = Math.cos(c0), ny = Math.sin(c0);
+    const rh = t => a / Math.cos(t - c0), zc = t => Math.max(0, H - (rh(t) - rc) * k), th = u => t0 + u * TAU / 6;
+    // flat face between the two chamfer creases
+    parts.push(gridGeo(24, 1, (u, v) => { const t = th(u), r = rh(t), z = (v * 2 - 1) * zc(t); return [Math.cos(t) * r, Math.sin(t) * r, z, nx, ny, 0]; }));
+    // cone chamfers, top and bottom
+    for (const sg of [1, -1]) parts.push(gridGeo(24, 6, (u, v) => { const t = th(u), z0 = zc(t), z = sg * (z0 + v * (H - z0)), r = rc + (H - Math.abs(z)) / k; return [Math.cos(t) * r, Math.sin(t) * r, z, Math.cos(t) * k / cn, Math.sin(t) * k / cn, sg / cn]; }));
+  }
+  // bearing faces
+  for (const sg of [1, -1]) parts.push(gridGeo(144, 1, (u, v) => { const t = u * TAU, r = rCs + v * (rc - rCs); return [Math.cos(t) * r, Math.sin(t) * r, sg * H, 0, 0, sg]; }));
+  // threaded bore with countersunk mouths
+  const prof = x => { x -= Math.floor(x); return x < .25 ? 0 : x < .5625 ? (x - .25) / .3125 : x < .6875 ? 1 : 1 - (x - .6875) / .3125; };
+  const R = (t, z) => Math.max(rMin + (rMaj - rMin) * prof(z / P - t / TAU), rCs - (H - Math.abs(z)) * cs);
+  const NZ = Math.round(5.2 * 56);
+  parts.push(gridGeo(144, NZ, (u, v) => {
+    const t = u * TAU, z = (v * 2 - 1) * H, r = R(t, z), e = 1e-4;
+    const dt = new V3(-Math.sin(t) * r + Math.cos(t) * (R(t + e, z) - R(t - e, z)) / (2 * e), Math.cos(t) * r + Math.sin(t) * (R(t + e, z) - R(t - e, z)) / (2 * e), 0);
+    const dr = (R(t, z + e) - R(t, z - e)) / (2 * e), dz = new V3(Math.cos(t) * dr, Math.sin(t) * dr, 1), n = dt.cross(dz).normalize();
+    if (n.x * Math.cos(t) + n.y * Math.sin(t) > 0) n.negate();
+    return [Math.cos(t) * r, Math.sin(t) * r, z, n.x, n.y, n.z];
+  }));
+  return merge(parts);
 });
 def('asterisk', 'Puffy asterisk', 'Arms', 'Puffiness', o => {
   const n = 5 + Math.round(o.amount * 5), r = .16 + o.thick * .12, P = [];
