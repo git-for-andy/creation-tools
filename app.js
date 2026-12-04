@@ -348,6 +348,20 @@ const PALCFG = {
 };
 const GLSL_NOISE = `float hh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
+// tiny hairs and dust caught in the acrylic: a few short, thin, slightly curved fibres at random angles,
+// drawn as anti-aliased lines in the surface plane, plus small soft specks
+const GLSL_FIBRES = `vec3 hh3(vec3 p){return vec3(hh(p),hh(p+19.19),hh(p+47.73));}
+float fibres(vec3 p,vec3 n){
+  float o=0.;
+  {vec3 g=p/.26,ci=floor(g);vec3 r=hh3(ci);
+   if(r.x<.3){vec3 c=(ci+.3+.4*hh3(ci+7.1))*.26;vec3 d=normalize(hh3(ci+3.3)*2.-1.);d=normalize(d-n*dot(d,n)*.85);
+     vec3 b=normalize(cross(n,d));vec3 v=p-c;float a=dot(v,d),hl=.05+.06*r.y;float t=clamp(a,-hl,hl);
+     vec3 q=v-d*t-b*(r.z-.5)*2.2*(t*t/hl);q-=n*dot(q,n);float dist=length(q),w=.0022+.0016*r.z,aa=fwidth(dist)*1.2+1e-5;
+     float fade=1.-smoothstep(.6,1.,abs(a)/hl);o+=(1.-smoothstep(w,w+aa,dist))*fade*(.45+.55*r.y);}}
+  {vec3 g=p/.07,ci=floor(g);vec3 r=hh3(ci+11.);
+   if(r.x<.025){vec3 c=(ci+.25+.5*hh3(ci+5.7))*.07;vec3 q=p-c;q-=n*dot(q,n);float dist=length(q),rad=.0025+.003*r.y,aa=fwidth(dist)*1.2+1e-5;
+     o+=(1.-smoothstep(rad,rad+aa,dist))*(.5+.5*r.z);}}
+  return clamp(o,0.,1.);}`;
 function palMat(kind, color, fx) {
   const P = PAL[kind], c = PALCFG[kind];
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: c.metalness, roughness: c.roughness, iridescence: c.iridescence, iridescenceIOR: 1.5, iridescenceThicknessRange: [200, 700], clearcoat: c.coat, clearcoatRoughness: .06 });
@@ -394,8 +408,8 @@ function glassMat(color, fx, o = {}) {
   const u = { uDisp: { value: opt.disp }, uTintG: { value: c }, uSR: { value: opt.rough }, uBend: { value: opt.bend }, uKeep: { value: opt.keep }, uGain: { value: opt.gain }, uSpk: { value: opt.specks }, uHolo: { value: opt.holo }, uMilk: { value: opt.milk } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj=position;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;uniform float uDisp,uSR,uBend,uKeep,uGain,uSpk,uHolo,uMilk;uniform vec3 uTintG;\n' + GLSL_NOISE + '\nvec3 spec(float t){return clamp(abs(fract(t+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);}')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj,vObjN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj=position;vObjN=normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj,vObjN;uniform float uDisp,uSR,uBend,uKeep,uGain,uSpk,uHolo,uMilk;uniform vec3 uTintG;\n' + GLSL_NOISE + '\nvec3 spec(float t){return clamp(abs(fract(t+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);}\n' + GLSL_FIBRES)
       .replace('#include <opaque_fragment>', `#ifdef ENVMAP_TYPE_CUBE_UV
 {vec3 vd=normalize(vViewPosition);vec3 I=-vd;float ndv=max(dot(normal,vd),0.);vec3 acc=vec3(0.);
  for(int k=0;k<3;k++){float ior=1.45+float(k)*uDisp;vec3 r1=refract(I,normal,1./ior);vec3 r=normalize(mix(I,r1,uBend));
@@ -403,11 +417,11 @@ function glassMat(color, fx, o = {}) {
    vec3 w=inverseTransformDirection(normalize(r2),viewMatrix);acc[k]=textureCubeUV(envMap,w,uSR)[k];}
  float edge=smoothstep(.0,.35,ndv);outgoingLight=outgoingLight*uKeep+acc*uTintG*(.35+.65*edge)*uGain;
  if(uHolo>0.){float h=dot(vObj,vec3(.55,.75,.3))*.55+normal.x*.25+normal.y*.15;float pch=smoothstep(.2,.7,vn(vObj*1.6+2.));outgoingLight+=vec3(uMilk)*(.45+.55*(1.-ndv));outgoingLight+=spec(h)*uHolo*pch*(.4+.6*(1.-ndv));}
- if(uSpk>0.){float sp=hh(floor(vObj*90.));float sc=smoothstep(.992,1.,sin(dot(vObj,vec3(47.,11.,23.))+vn(vObj*2.5)*9.))*step(.55,vn(vObj*1.7+4.));outgoingLight+=vec3(.9)*uSpk*(step(.9965,sp)+sc*.35);}}
+ if(uSpk>0.){outgoingLight+=vec3(.85)*uSpk*fibres(vObj,normalize(vObjN))*(.55+.45*(1.-ndv));}}
 #endif
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'glassd2'; return m;
+  m.customProgramCacheKey = () => 'glassd3'; return m;
 }
 function resinMat(color, fx) {
   const c = new THREE.Color(color), m = new THREE.MeshPhysicalMaterial({ color: c, metalness: 0, roughness: .38, transmission: 1, thickness: 1.1, ior: 1.42, clearcoat: .3, clearcoatRoughness: .45, specularIntensity: .6, envMapIntensity: 1.1 }), u = { uFade: { value: fx } };
