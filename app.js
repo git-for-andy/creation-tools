@@ -238,6 +238,29 @@ def('nut', 'Hex nut', 'Hole size', 'Height', o => {
   }));
   return merge(parts);
 });
+// path through points, evaluated by arc length (for wires built from straight runs and arcs)
+function pathFn(pts) {
+  const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + pts[i].distanceTo(pts[i - 1])); const T = L[L.length - 1];
+  return t => { const d = t * T; let i = 1; while (i < L.length - 1 && L[i] < d) i++; const k = (d - L[i - 1]) / ((L[i] - L[i - 1]) || 1); return pts[i - 1].clone().lerp(pts[i], k); };
+}
+def('safetypin', 'Safety pin', 'Length', 'Wire', o => {
+  // closed safety pin: a 1½-turn spring coil, the clasp bar running to a rounded hook head,
+  // and the straight pin bar whose sharp point tucks inside the head
+  const len = 1.7 + o.amount * 1.4, r = .03 + o.thick * .036, cx = -len / 2, cr = .2, hx = len / 2 - .22, hr = .21, dz = r * 1.25;
+  const A = [], B = [];
+  const turns = 1.5, N = 90;
+  for (let i = 0; i <= N; i++) { const f = i / N, a = -Math.PI / 2 - f * turns * TAU; A.push(new V3(cx + Math.cos(a) * cr, Math.sin(a) * cr, -dz + 2 * dz * f)); }
+  A.push(new V3(hx, hr, dz));
+  for (let i = 1; i <= 40; i++) { const a = Math.PI / 2 - i / 40 * Math.PI; A.push(new V3(hx + Math.cos(a) * hr, Math.sin(a) * hr, dz)); }
+  A.push(new V3(hx - .24, -hr, dz));
+  const clasp = tube(pathFn(A), r, false, 520, 20);
+  // pin bar from the bottom of the coil to just inside the head, then a tapered point
+  const p0 = new V3(cx, -cr, -dz), p1 = new V3(hx + hr * .55, -hr + r * 2.4, -dz * .2), tipLen = .26;
+  const pin = tube(pathFn([p0, p1]), r, false, 40, 20);
+  const dir = p1.clone().sub(p0).normalize(), tip = new THREE.ConeGeometry(r, tipLen, 20, 1, true);
+  tip.translate(0, tipLen / 2, 0); tip.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), dir)); tip.translate(p1.x, p1.y, p1.z);
+  return merge([clasp, pin, tip]);
+});
 def('asterisk', 'Puffy asterisk', 'Arms', 'Puffiness', o => {
   const n = 5 + Math.round(o.amount * 5), r = .16 + o.thick * .12, P = [];
   for (let i = 0; i < n; i++) { const a = i / n * TAU + Math.PI / 2, c = Math.cos(a), sn = Math.sin(a); P.push([c * .32, sn * .32, 0, c * .95, sn * .95, 0, r, r * .95]); }
@@ -1141,7 +1164,7 @@ const SYN = [[/\bnuts?\b|\bhex(agon)?(al)?\b|\bbolts?\b|\bwashers?\b/, 'nut'], [
   [/\bscribbl|\bdoodles?\b|\bwires?\b|\bloops? of\b|\bcurly lines?\b/, 'scribble'], [/\barcs?\b|\bmacaroni|\bhorseshoes?\b|\bu[- ]shapes?\b|\belbows?\b/, 'arc'], [/\bcones?\b|\bpyramids?\b|\bspikes?\b/, 'cone'], [/\bpipes?\b|\btubes?\b|\bcylinders?\b/, 'pipe'],
   [/\bcapsules?\b|\bpills?\b/, 'capsule'], [/\bdiamonds?\b|\boctahedr/, 'diamond'], [/\bgems?\b|\bcrystals?\b|\bicosahedr|\bjewels?\b/, 'gem'], [/\bstars?\b/, 'star'], [/\bcross(es)?\b|\bplus( signs?)?\b/, 'cross'], [/\bhearts?\b/, 'heart'],
   [/\bbubbles?\b|\bclusters?\b|\bgrapes?\b|\bfoam balls?\b/, 'bubbles'], [/\bdumbbells?\b|\bbones?\b|\bweights?\b/, 'dumbbell'], [/\bvases?\b|\bbottles?\b|\bjars?\b|\bpots?\b/, 'vase'], [/\bbowls?\b|\bdomes?\b|\bhemispheres?\b|\bhalf[- ]spheres?\b|\bcups?\b/, 'bowl'],
-  [/\bcages?\b|\bframes?\b|\bwireframes?\b|\bpolyhedr/, 'cage'], [/\binfinity|\bfigure[- ]?(8|eight)s?\b|\blemniscate/, 'infinity'], [/\bflowers?\b|\bblooms?\b|\bpetals?\b|\bdaisy|\bdaisies/, 'flower'], [/\bbars?\b|\bstairs?\b|\bsteps?\b|\bcharts?\b/, 'bars'],
+  [/\bsafety ?pins?\b|\bpins?\b|\bbrooch/, 'safetypin'], [/\bcages?\b|\bframes?\b|\bwireframes?\b|\bpolyhedr/, 'cage'], [/\binfinity|\bfigure[- ]?(8|eight)s?\b|\blemniscate/, 'infinity'], [/\bflowers?\b|\bblooms?\b|\bpetals?\b|\bdaisy|\bdaisies/, 'flower'], [/\bbars?\b|\bstairs?\b|\bsteps?\b|\bcharts?\b/, 'bars'],
   [/\bdrops?\b|\bteardrops?\b|\bdroplets?\b|\braindrops?\b/, 'drop'], [/\bjacks?\b|\b3d cross|\batoms?\b|\bmolecules?\b/, 'jack'], [/\brings?\b|\bhoops?\b|\bhalos?\b|\bloops?\b/, 'ring'], [/\bspheres?\b|\bballs?\b|\borbs?\b|\bmarbles?\b|\bbeads?\b|\bplanets?\b|\bcircles?\b/, 'sphere']];
 const FSYN = [[/\bprism|\bacrylic|\bperspex|\blucite/, 'prism'], [/\bholo(graphic)? glass|\bfrosted glass|\bholo frost/, 'holo'], [/\bresin|\bfrosted|\bgumm(y|ies)|\bjelly|\bsoft plastic|\bmatte glass|\bsilicone/, 'resin'], [/\bliquid (chrome|metal|mirror)|\bmirror\b|\bchrome\b|\bmercury|\bpolished/, 'chrome'], [/\bneon|\bslimy?\b|\bglowing\b/, 'neon'], [/\brock(y)?\b|\bcarved|\bconcrete|\bancient|\blimestone|\bweathered|\bstone\b|\bgranite|\bmarble\b(?! ball)/, 'stone'], [/\bglass|\bcrystal(line)?\b|\bclear\b|\btransparent|\bdispers|\bprism/, 'glass'], [/\biridescent|\bholo(graphic)?|\brainbow|\boil ?slick|\bopal|\bpetrol/, 'irid'], [/\blavender|\bpastel|\bmeta\b|\blilac|\blavendar/, 'lavender'], [/\bpearl|\bgradient|\baurora|\bnacre/, 'pearl'], [/\bgold(en)?\b|\bbrass|\bbronze/, 'gold'],
   [/\bspeckl|\bterrazzo|\bfoam\b|\bsponge|\bmarbled\b/, 'speckle'], [/\bfluff|\bfur\b|\bfurry|\bfuzz|\bhairy|\bplush|\bvelvet|\bcuddly|\bpom ?poms?\b/, 'fur'], [/\bmetal(lic)?\b|\bsilver|\bsteel|\bsatin|\bbrushed|\balumin/, 'satin']];
