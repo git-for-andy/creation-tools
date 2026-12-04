@@ -558,7 +558,7 @@ const TEMPLATES = {
   'Fluffy party': { style: 'fluffy', objs: [T('blob', 'fur', 1.0, [-1.8, 1.1, 0], { color: '#ffb21a', amount: .6, anim: 'float' }), T('donut', 'fur', .9, [2.0, -1.2, 0], { color: '#7ee03a', rot: [50, 0, 0], anim: 'spin', axis: 'z' }), T('flower', 'fur', .95, [2.1, 1.1, 0], { color: '#ff9a1a', rot: [70, 0, 0], anim: 'spin', axis: 'z' }), T('cross', 'fur', .6, [-.3, 1.8, 0], { color: '#ff3d3d', thick: .8, rot: [10, 20, 30], anim: 'wobble' }), T('sphere', 'fur', .6, [.1, -.1, .4], { color: '#5a2bff', anim: 'pulse' }), T('cage', 'fur', .95, [-2.1, -1.2, 0], { color: '#a23bff', amount: .25, thick: .6, anim: 'tumble' }), T('ring', 'fur', .75, [.6, 1.4, -.5], { color: '#ff6ad5', thick: .5, rot: [-30, 40, 0], anim: 'float' }), T('jack', 'fur', .55, [-.4, -1.6, .3], { color: '#3fd8d0', anim: 'tumble' })] },
 };
 
-const DEF_SCENE = () => ({ style: 'irid', fmt: '1080x1080', loop: 16, rate: 1, fill: .9, autofit: true, lofi: false, spinDir: 1, turns: 1, tilt: 13, orbit: 0, exposure: STYLES.irid.exposure, grain: STYLES.irid.grain, vig: STYLES.irid.vig, sparkles: false, envI: 1, envRot: 0, key: 0, keyEl: 45, shadows: false, glow: 0, glowThr: .85, glowR: .4, gsize: 1, gcol: false, floor: 'none', floorOp: .45, floorY: -1.9, bgMode: 'style', bg1: '#d9c83a', bg2: '#3f6ed8', bg3: '#8fd0f5', objects: [] });
+const DEF_SCENE = () => ({ style: 'irid', fmt: '1080x1080', loop: 16, rate: 1, fill: .9, autofit: true, look: 'sharp', dot: 1.6, spinDir: 1, turns: 1, tilt: 13, orbit: 0, exposure: STYLES.irid.exposure, grain: STYLES.irid.grain, vig: STYLES.irid.vig, sparkles: false, envI: 1, envRot: 0, key: 0, keyEl: 45, shadows: false, glow: 0, glowThr: .85, glowR: .4, gsize: 1, gcol: false, floor: 'none', floorOp: .45, floorY: -1.9, bgMode: 'style', bg1: '#d9c83a', bg2: '#3f6ed8', bg3: '#8fd0f5', objects: [] });
 const STYLE_KEYS = ['grain', 'vig', 'sparkles', 'exposure', 'envI', 'envRot', 'key', 'keyEl', 'shadows', 'glow', 'glowThr', 'glowR', 'gsize', 'gcol', 'floor', 'floorOp', 'floorY'];
 let S = DEF_SCENE(), sel = null;
 const MAX_OBJ = 3;
@@ -631,6 +631,91 @@ let envTex = null, bgTex = null;
 // grain + vignette overlay
 const ovScene = new THREE.Scene(), ovCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const lofiRT = new THREE.WebGLRenderTarget(300, 150, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, samples: 4 });
+const stipRT = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthTexture: new THREE.DepthTexture(512, 512) });
+const flatRT = new THREE.WebGLRenderTarget(512, 512, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+const LIT_HUE = new Set(['irid', 'lavender', 'pearl', 'prism', 'holo', 'glass', 'neon']), TEX_TONE = new Set(['stone', 'speckle']);
+// flat pass material: rgb = the object's own colour; alpha packs how to shade it
+//   mode 0: own colour, tone from a key light   -> alpha .5 + tone * .49
+//   mode 1: keep the lit hue, tone from key light -> alpha tone * .32
+//   mode 2: own colour, tone from the lit render  -> alpha .4
+function flatMat(color, mode) {
+  return new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Color(color) }, uM: { value: mode } }, transparent: true, blending: THREE.NoBlending, depthWrite: true, toneMapped: false,
+    vertexShader: `varying vec3 vN,vV;
+#include <common>
+void main(){vec3 tr=position,on=normal;
+#ifdef USE_INSTANCING
+tr=(instanceMatrix*vec4(tr,1.)).xyz;on=mat3(instanceMatrix)*on;
+#endif
+vec4 mv=modelViewMatrix*vec4(tr,1.);vV=-mv.xyz;vN=normalize(normalMatrix*on);gl_Position=projectionMatrix*mv;}`,
+    fragmentShader: `uniform vec3 uC;uniform int uM;varying vec3 vN,vV;
+void main(){vec3 n=normalize(vN),v=normalize(vV);if(dot(n,v)<0.)n=-n;vec3 L=normalize(vec3(-.55,.7,.55));
+float lam=max(dot(n,L),0.),sp=pow(max(dot(normalize(L+v),n),0.),70.),rim=pow(1.-max(dot(n,v),0.),3.);
+float t=clamp(.1+lam*.82-rim*.25+sp*.7,0.,1.);
+float a=uM==0?.5+t*.49:uM==1?t*.32:.4;gl_FragColor=vec4(uC,a);}` });
+}
+const flatMats = new Map();
+function renderFlat() {
+  // every object in its own solid colour; alpha 1 = use this colour, alpha .5 = keep the lit hue (multicoloured finishes)
+  const keep = [], bg = scene.background, fv = [floorMirror.visible, floorShadow.visible, sparkGroup.visible, gizmo.getHelper().visible];
+  scene.background = null; floorMirror.visible = floorShadow.visible = sparkGroup.visible = gizmo.getHelper().visible = false;
+  for (const o of S.objects) { const v = vis.get(o.id); if (!v || !v.mesh) continue; const lit = LIT_HUE.has(o.finish), k = lit ? 'lit' : o.color;
+    const mode = lit ? 1 : TEX_TONE.has(o.finish) ? 2 : 0, kk = mode + '|' + o.color;
+    let m = flatMats.get(kk); if (!m) { m = flatMat(o.color, mode); flatMats.set(kk, m); }
+    keep.push([v.mesh, v.mesh.material, v.picker.visible]); v.mesh.material = m; }
+  const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(); renderer.setClearColor(0x000000, 0);
+  if (flatRT.width !== W || flatRT.height !== H) flatRT.setSize(W, H);
+  renderer.setRenderTarget(flatRT); renderer.clear(); renderer.render(scene, rcam); renderer.setRenderTarget(null);
+  renderer.setClearColor(cc, ca); for (const [mesh, mat] of keep) mesh.material = mat;
+  scene.background = bg; [floorMirror.visible, floorShadow.visible, sparkGroup.visible, gizmo.getHelper().visible] = fv;
+}
+const stipMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, toneMapped: true,
+  uniforms: { tFlat: { value: flatRT.texture }, tCol: { value: stipRT.texture }, tDep: { value: stipRT.depthTexture }, uRes: { value: new THREE.Vector2(512, 512) }, uCell: { value: 2 }, uLine: { value: 2 }, uNear: { value: .1 }, uFar: { value: 100 }, uSh: { value: .8 }, uHi: { value: 1.15 } },
+  vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader: `#include <packing>
+uniform sampler2D tCol,tDep,tFlat;uniform vec2 uRes;uniform float uCell,uLine,uNear,uFar,uSh,uHi;varying vec2 vUv;
+float h2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+vec3 tm(vec3 c){
+#ifdef TONE_MAPPING
+return clamp(toneMapping(c),0.,1.);
+#else
+return clamp(c,0.,1.);
+#endif
+}
+float vz(vec2 uv){return -perspectiveDepthToViewZ(texture2D(tDep,uv).x,uNear,uFar);}
+float lum(vec3 c){return pow(dot(c,vec3(.299,.587,.114)),1./2.2);}
+// coverage of stipple dots: each cell holds one jittered round dot that is inked when the tone asks for it
+float stip(vec2 px,float amt){float o=0.;vec2 g=px/uCell,ci=floor(g);
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 c=ci+vec2(i,j);float r=h2(c+.37);if(r>=amt)continue;
+    vec2 ct=(c+.5+(vec2(h2(c+1.7),h2(c+9.1))-.5)*.8)*uCell;float d=length(px-ct),rad=uCell*.36;o=max(o,1.-smoothstep(rad-.6,rad+.6,d));}
+  return o;}
+void main(){
+  vec4 src=texture2D(tCol,vUv);vec3 c=tm(src.rgb);float dz=texture2D(tDep,vUv).x;
+  vec2 px=vUv*uRes;
+  // outline: where depth jumps against the background or between objects
+  float z0=dz<1.?vz(vUv):1e4,edge=0.;
+  for(int k=0;k<8;k++){float a=float(k)*.785398;vec2 o=vec2(cos(a),sin(a))*uLine/uRes;float d1=texture2D(tDep,vUv+o).x;float z1=d1<1.?vz(vUv+o):1e4;
+    edge=max(edge,step(.06*min(z0,z1),abs(z1-z0)));}
+  vec3 ink=vec3(.11,.055,.03);
+  if(dz>=1.){vec3 bg=c;if(edge>0.)bg=ink;gl_FragColor=vec4(bg,src.a);
+  #include <colorspace_fragment>
+  return;}
+  float l=lum(c);vec4 fl=texture2D(tFlat,vUv);vec3 base;float t;
+  if(fl.a>.495){base=fl.rgb;t=(fl.a-.5)/.49;}
+  else if(fl.a>.36){base=fl.rgb;t=clamp(l/max(lum(base),.12)*.62,0.,1.);}
+  else{float mx=max(max(c.r,c.g),c.b);vec3 hue=mx>.002?c/mx:vec3(1.);float mn=min(min(hue.r,hue.g),hue.b);
+    hue=mix(vec3(1.),hue,clamp((1.-mn)*1.8,0.,1.));base=hue*.72;t=fl.a/.32;}
+  // the lit render only decides where shadow and highlight dots fall, relative to the object's own colour
+  vec3 shade=mix(ink,base*.3,.35),cream=vec3(.97,.89,.72);
+  float sh=smoothstep(.56,.12,t),hi=smoothstep(.74,.93,t);
+  vec3 col=base;
+  col=mix(col,shade,stip(px,sh*1.05));
+  col=mix(col,cream,stip(px+31.7,hi*1.05));
+  col=mix(col,cream,smoothstep(.95,.97,t));
+  col=mix(col,ink,edge);
+  gl_FragColor=vec4(col,1.);
+  #include <colorspace_fragment>
+}` });
+const stipScene = new THREE.Scene(); stipScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), stipMat)); stipScene.children[0].frustumCulled = false;
 const lofiScene = new THREE.Scene(); lofiScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: lofiRT.texture, depthTest: false, depthWrite: false, transparent: true })));
 const ovMat = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { uGrain: { value: .2 }, uVig: { value: .4 }, uTime: { value: 0 }, uGS: { value: 1 }, uCG: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
   vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
@@ -777,8 +862,8 @@ function sizeRenderer() {
   if (!override) { const r = $('frame').getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), k = Math.min(2, Math.min(r.width / fw, r.height / fh) * dpr * quality); w = Math.max(64, Math.round(fw * k)); h = Math.max(64, Math.round(fh * k)); }
   if (!override) { const r = $('frame').getBoundingClientRect(), k = Math.min(r.width / fw, r.height / fh), cw = Math.floor(fw * k) + 'px', ch = Math.floor(fh * k) + 'px'; if (canvas.style.width !== cw || canvas.style.height !== ch) { canvas.style.width = cw; canvas.style.height = ch; } }
   if (w !== W || h !== H) { W = w; H = h; renderer.setSize(W, H, false); glowRT.setSize(Math.max(32, W >> 1), Math.max(32, H >> 1)); bloom.setSize(W, H); }
-  camera.aspect = fw / fh; camera.updateProjectionMatrix(); ovMat.uniforms.uRes.value.set(W, H); const u = Math.min(fw, fh) / 1080; ovMat.uniforms.uGS.value = Math.max(1, S.gsize * u * W / fw, S.lofi ? W / (fw / u * .28) : 0);
-  const rl = $('resNote'); if (rl && !override) { const txt = S.lofi ? `Lo-fi: drawn at ${Math.round(fw / u * .28)} × ${Math.round(fh / u * .14)} px and stretched` : `Sharp: drawn at ${W} × ${H} px`; if (rl.textContent !== txt) rl.textContent = txt; }
+  camera.aspect = fw / fh; camera.updateProjectionMatrix(); ovMat.uniforms.uRes.value.set(W, H); const u = Math.min(fw, fh) / 1080; ovMat.uniforms.uGS.value = Math.max(1, S.gsize * u * W / fw, S.look === 'lofi' ? W / (fw / u * .28) : 0);
+  const rl = $('resNote'); if (rl && !override) { const txt = S.look === 'lofi' ? `Lo-fi: drawn at ${Math.round(fw / u * .28)} × ${Math.round(fh / u * .14)} px and stretched` : `${S.look === 'stipple' ? 'Stipple' : 'Sharp'}: drawn at ${W} × ${H} px`; if (rl.textContent !== txt) rl.textContent = txt; }
 }
 function draw(tt, { transparent = false } = {}) {
   animate(tt); rcam.aspect = camera.aspect; rcam.updateProjectionMatrix();
@@ -788,7 +873,14 @@ function draw(tt, { transparent = false } = {}) {
   if (transparent) { scene.background = null; renderer.setClearColor(0x000000, 0); }
   applyLighting();
   renderer.autoClear = true;
-  if (S.lofi) { // lo-fi: draw the scene small and stretch it back up, the soft smeared look
+  if (S.look === 'stipple') { // screen-print: ink shadow, flat colour, cream highlight, stippled between, inked outline
+    if (stipRT.width !== W || stipRT.height !== H) stipRT.setSize(W, H);
+    const dw = [floorMirror.material.depthWrite, floorShadow.material.depthWrite]; floorMirror.material.depthWrite = floorShadow.material.depthWrite = false;
+    renderer.setRenderTarget(stipRT); renderer.clear(); renderer.render(scene, rcam); renderer.setRenderTarget(null);
+    [floorMirror.material.depthWrite, floorShadow.material.depthWrite] = dw; renderFlat();
+    const [fw, fh] = fmtSize(), u = Math.min(fw, fh) / 1080, su = stipMat.uniforms; su.uRes.value.set(W, H); su.uCell.value = Math.max(1.2, S.dot * u * W / fw); su.uLine.value = Math.max(1, 2.6 * u * W / fw); su.uNear.value = rcam.near; su.uFar.value = rcam.far;
+    renderer.clear(); renderer.render(stipScene, ovCam);
+  } else if (S.look === 'lofi') { // lo-fi: draw the scene small and stretch it back up, the soft smeared look
     const [fw, fh] = fmtSize(), u = 1080 / Math.min(fw, fh), lw = Math.max(16, Math.round(fw * u * .28)), lh = Math.max(16, Math.round(fh * u * .14));
     if (lofiRT.width !== lw || lofiRT.height !== lh) lofiRT.setSize(lw, lh);
     renderer.setRenderTarget(lofiRT); renderer.clear(); renderer.render(scene, rcam); renderer.setRenderTarget(null);
@@ -908,10 +1000,10 @@ $('ed').addEventListener('input', e => {
 });
 
 /* =================== scene controls =================== */
-const sceneKeys = ['loop', 'orbit', 'exposure', 'grain', 'gsize', 'gcol', 'vig', 'sparkles', 'envI', 'envRot', 'key', 'keyEl', 'shadows', 'glow', 'glowThr', 'glowR', 'floor', 'floorOp', 'floorY', 'bgMode', 'bg1', 'bg2', 'bg3', 'fmt', 'fill', 'autofit', 'tilt', 'lofi'];
+const sceneKeys = ['loop', 'orbit', 'exposure', 'grain', 'gsize', 'gcol', 'vig', 'sparkles', 'envI', 'envRot', 'key', 'keyEl', 'shadows', 'glow', 'glowThr', 'glowR', 'floor', 'floorOp', 'floorY', 'bgMode', 'bg1', 'bg2', 'bg3', 'fmt', 'fill', 'autofit', 'tilt', 'dot'];
 const BG_LABELS = { solid: ['Colour'], linear: ['Top', 'Middle', 'Bottom'], radial: ['Centre', 'Edge'], glow: ['Base', 'Glow'] };
 function syncScene() {
-  for (const k of sceneKeys) { const el = $(k); if (el.type === 'checkbox') el.checked = !!S[k]; else el.value = S[k]; const out = k === 'fill' ? $('fillOut') : k === 'tilt' ? $('tiltOut') : el.parentElement.querySelector('output'); if (out) out.textContent = k === 'loop' ? S[k] + ' s' : k === 'orbit' ? (S[k] ? S[k] + ' turn' + (S[k] > 1 ? 's' : '') : 'Off') : k === 'envRot' || k === 'keyEl' ? Math.round(S[k]) + '°' : k === 'gsize' ? (+S[k]).toFixed(1) + ' px' : k === 'fill' ? Math.round(S[k] * 100) + '%' : k === 'tilt' ? Math.round(S[k]) + '°' : (+S[k]).toFixed(2); }
+  for (const k of sceneKeys) { const el = $(k); if (el.type === 'checkbox') el.checked = !!S[k]; else el.value = S[k]; const out = k === 'fill' ? $('fillOut') : k === 'tilt' ? $('tiltOut') : k === 'dot' ? $('dotOut') : el.parentElement.querySelector('output'); if (out) out.textContent = k === 'loop' ? S[k] + ' s' : k === 'orbit' ? (S[k] ? S[k] + ' turn' + (S[k] > 1 ? 's' : '') : 'Off') : k === 'envRot' || k === 'keyEl' ? Math.round(S[k]) + '°' : k === 'gsize' ? (+S[k]).toFixed(1) + ' px' : k === 'fill' ? Math.round(S[k] * 100) + '%' : k === 'tilt' ? Math.round(S[k]) + '°' : k === 'dot' ? (+S[k]).toFixed(1) + ' px' : (+S[k]).toFixed(2); }
   const lab = BG_LABELS[S.bgMode] || []; ['bg1', 'bg2', 'bg3'].forEach((k, i) => { $(k + 'Row').hidden = !lab[i]; if (lab[i]) $(k + 'Row').querySelector('label').textContent = lab[i]; });
   $('bgPresets').querySelectorAll('button').forEach((b, i) => { const p = BG_PRESETS[i], on = S.bgMode === p[1] && S.bg1 === p[2] && (!p[3] || S.bg2 === p[3]) && (!p[4] || S.bg3 === p[4]); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
@@ -925,7 +1017,9 @@ $('bgPresets').addEventListener('click', e => { const b = e.target.closest('[dat
 $('styleLight').onclick = () => { const st = STYLES[S.style]; for (const k of STYLE_KEYS) S[k] = st[k]; syncScene(); commit(); };
 $('quality').value = quality; $('quality').addEventListener('input', e => { quality = +e.target.value; });
 $('gizmo').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; gizmo.setMode(b.dataset.m); for (const x of $('gizmo').children) x.classList.toggle('on', x === b); });
-function playUI() { spinUI(); $('play').textContent = playing ? 'Pause' : 'Play'; $('play').setAttribute('aria-pressed', !playing); $('rate').querySelectorAll('button').forEach(b => { const on = +b.dataset.r === (S.rate || 1); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+function lookUI() { $('look').querySelectorAll('button').forEach(b => { const on = b.dataset.v === (S.look || 'sharp'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); $('dotRow').hidden = S.look !== 'stipple'; }
+$('look').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; S.look = b.dataset.v; lookUI(); commit(); });
+function playUI() { spinUI(); lookUI(); $('play').textContent = playing ? 'Pause' : 'Play'; $('play').setAttribute('aria-pressed', !playing); $('rate').querySelectorAll('button').forEach(b => { const on = +b.dataset.r === (S.rate || 1); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
 $('recentre').onclick = () => {
   // move the group of objects so its centre sits in the middle, face it front on and fit it to the frame
   const { c } = sceneSphere(); if (c.length() > .01) { for (const o of S.objects) o.pos = [+(o.pos[0] - c.x).toFixed(2), +(o.pos[1] - c.y).toFixed(2), +(o.pos[2] - c.z).toFixed(2)]; rebuildAll(); commit(); }
@@ -1102,7 +1196,7 @@ $('vid').onclick = () => {
 
 /* =================== boot =================== */
 let saved = null; try { saved = JSON.parse(localStorage.getItem('threed') || 'null'); } catch (e) { }
-if (saved && Array.isArray(saved.objects) && STYLES[saved.style]) { if (saved.customBg && !saved.bgMode) { saved.bgMode = 'solid'; saved.bg1 = saved.bg; } S = { ...DEF_SCENE(), ...saved, objects: saved.objects.filter(o => SH[o.shape] && FIN[o.finish]).slice(0, MAX_OBJ) }; applyEnv(); syncScene(); renderStyles(); rebuildAll(); commit(); }
+if (saved && Array.isArray(saved.objects) && STYLES[saved.style]) { if (saved.customBg && !saved.bgMode) { saved.bgMode = 'solid'; saved.bg1 = saved.bg; } if (saved.lofi && !saved.look) saved.look = 'lofi'; S = { ...DEF_SCENE(), ...saved, objects: saved.objects.filter(o => SH[o.shape] && FIN[o.finish]).slice(0, MAX_OBJ) }; applyEnv(); syncScene(); renderStyles(); rebuildAll(); commit(); }
 else { applyStyleSettings('irid'); S.objects = [newObj({ shape: 'blob', finish: 'irid', amount: .6, size: 1.7, pos: [0, 0, 0], rot: [0, 0, 0], phase: 0 })]; sel = null; rebuildAll(); commit(); }
 playUI();
 $('loading').remove();
