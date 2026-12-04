@@ -964,7 +964,25 @@ $('prompt').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaK
 /* =================== export =================== */
 let dl = null; const status = m => $('st').textContent = m;
 (async () => { if (window.claude && claude.use) { try { dl = await claude.use('downloads'); } catch (e) { dl = null; } } })();
+// phones: offer the share sheet (Save Image / Save Video puts the file in the photo library)
+function shareCard(blob, name, fallback) {
+  const file = new File([blob], name, { type: blob.type || (name.endsWith('.png') ? 'image/png' : 'video/mp4') });
+  if (!(navigator.canShare && navigator.canShare({ files: [file] }))) return false;
+  document.getElementById('shareCard')?.remove();
+  const isVid = file.type.startsWith('video'), mb = (blob.size / 1048576).toFixed(1);
+  const c = document.createElement('div'); c.id = 'shareCard'; c.className = 'glass'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Save your ' + (isVid ? 'video' : 'image'));
+  c.innerHTML = `<div class="sc-t">${isVid ? 'Video' : 'Image'} ready <span>${mb} MB</span></div><div class="sc-b"><button class="pri" id="scPhotos">Save to Photos</button><button id="scFile">Save as file</button><button id="scX" aria-label="Close">✕</button></div><p class="sc-h">In the share sheet, tap <b>${isVid ? 'Save Video' : 'Save Image'}</b>.</p>`;
+  document.body.appendChild(c);
+  c.querySelector('#scPhotos').onclick = async () => { try { await navigator.share({ files: [file] }); status('Shared ' + name); c.remove(); } catch (e) { if (e && e.name !== 'AbortError') status('Could not open the share sheet: ' + (e.message || e)); } };
+  c.querySelector('#scFile').onclick = () => { c.remove(); fallback(); };
+  c.querySelector('#scX').onclick = () => c.remove();
+  status((isVid ? 'Video' : 'Image') + ' ready: tap Save to Photos.'); return true;
+}
 async function offer(blob, name) {
+  if (matchMedia('(pointer: coarse)').matches && shareCard(blob, name, () => offerFile(blob, name))) return;
+  return offerFile(blob, name);
+}
+async function offerFile(blob, name) {
   if (dl) { try { await dl.save({ filename: name, data: blob }); status('Saved ' + name); } catch (e) { status(e && e.code === 'declined' ? 'Save cancelled.' : 'Could not save: ' + (e && e.message || e)); } return; }
   if (!window.claude) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); status('Downloaded ' + name); return; }
   status('Saving files is not available in this view. Open the artifact on claude.ai to save.');

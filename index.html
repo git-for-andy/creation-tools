@@ -116,6 +116,10 @@ body.nopanel #show{display:flex}
   .ph{position:static}
   #show,.ph button{display:none!important}
 }
+#shareCard{background:rgba(28,25,23,.97);box-shadow:0 12px 40px rgba(0,0,0,.5);position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;width:min(420px,calc(100vw - 24px));padding:14px 16px;border-radius:16px}
+#shareCard .sc-t{font-size:14px;margin-bottom:10px}#shareCard .sc-t span{color:var(--mute);margin-left:6px}
+#shareCard .sc-b{display:flex;gap:8px}#shareCard .sc-b button{flex:1;min-height:44px}#shareCard #scX{flex:0 0 44px}
+#shareCard .sc-h{margin:10px 0 0;font-size:12px;color:var(--mute)}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
