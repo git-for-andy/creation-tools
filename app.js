@@ -373,7 +373,7 @@ function speckleMat(color, fx) {
 }
 function furMat(color, fx) {
   return new THREE.ShaderMaterial({
-    uniforms: { uCol: { value: new V3() }, uRim: { value: new V3() }, uLen: { value: .05 + fx * .13 }, uN: { value: FUR_N }, uDen: { value: 190 } },
+    uniforms: { uCol: { value: new V3() }, uRim: { value: new V3() }, uLen: { value: .06 + fx * .16 }, uN: { value: FUR_N }, uDen: { value: 115 } },
     vertexShader: `attribute float aLayer;uniform float uLen,uN;varying vec3 vBase,vN,vNo;varying float vH;
       void main(){float h=aLayer/uN;vec3 nrm=normalize(normal);vec3 d=vec3(sin(position.y*6.1+position.z*2.3),sin(position.z*5.3+position.x*3.1),sin(position.x*6.7+position.y*1.7));d-=dot(d,nrm)*nrm;
         vec3 p=position+nrm*uLen*h+d*uLen*.55*h*h;p.y-=uLen*.35*h*h;vBase=position;vNo=nrm;vH=h;vN=normalize(normalMatrix*nrm);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
@@ -410,19 +410,19 @@ function glassMat(color, fx, o = {}) {
   m.customProgramCacheKey = () => 'glassd2'; return m;
 }
 function resinMat(color, fx) {
-  const c = new THREE.Color(color), m = new THREE.MeshPhysicalMaterial({ color: c, metalness: 0, roughness: .34, transmission: 1, thickness: 1.4, ior: 1.42, attenuationColor: c, attenuationDistance: .6, clearcoat: .3, clearcoatRoughness: .45, specularIntensity: .6, envMapIntensity: 1.1 }), u = { uFade: { value: fx } };
+  const c = new THREE.Color(color), m = new THREE.MeshPhysicalMaterial({ color: c, metalness: 0, roughness: .38, transmission: 1, thickness: 1.1, ior: 1.42, clearcoat: .3, clearcoatRoughness: .45, specularIntensity: .6, envMapIntensity: 1.1 }), u = { uFade: { value: fx } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj=position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;uniform float uFade;')
       .replace('#include <color_fragment>', '#include <color_fragment>\n{float k=mix(1.,smoothstep(-.55,.35,vObj.y),uFade);diffuseColor.rgb=mix(vec3(.96),diffuseColor.rgb,k);}')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float e=1.-max(dot(normalize(vNormal),normalize(vViewPosition)),0.);float k=mix(1.,smoothstep(-.55,.35,vObj.y),uFade);totalEmissiveRadiance+=diffuseColor.rgb*k*(.1+.12*pow(e,2.))+mix(diffuseColor.rgb,vec3(1.),.6)*.2*pow(e,1.4);}');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float e=1.-max(dot(normalize(vNormal),normalize(vViewPosition)),0.);float k=mix(1.,smoothstep(-.55,.35,vObj.y),uFade);totalEmissiveRadiance+=diffuseColor.rgb*k*(.04+.14*pow(e,2.))+mix(diffuseColor.rgb,vec3(1.),.6)*.1*pow(e,1.4);}');
   };
   m.customProgramCacheKey = () => 'resin2'; return m;
 }
 const GLSL_FBM = `float fbm(vec3 p){return vn(p)*.5+vn(p*2.03+7.)*.27+vn(p*4.1+3.)*.15+vn(p*8.3+1.)*.08;}`;
 function stoneMat(color, fx) {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: .96, metalness: 0 }), u = { uF: { value: 2.1 }, uDisp: { value: .02 + fx * .06 }, uBump: { value: .07 + fx * .16 } };
+  const m = new THREE.MeshStandardMaterial({ color, roughness: .96, metalness: 0 }), u = { uF: { value: 2.6 }, uDisp: { value: .02 + fx * .06 }, uBump: { value: .035 + fx * .08 } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;uniform float uF,uDisp;\n' + GLSL_NOISE + GLSL_FBM).replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj=position;transformed+=normalize(position+vec3(1e-5))*(fbm(position*uF)-.5)*uDisp*2.;');
