@@ -544,7 +544,7 @@ const TEMPLATES = {
   'Fluffy party': { style: 'fluffy', objs: [T('blob', 'fur', 1.0, [-1.8, 1.1, 0], { color: '#ffb21a', amount: .6, anim: 'float' }), T('donut', 'fur', .9, [2.0, -1.2, 0], { color: '#7ee03a', rot: [50, 0, 0], anim: 'spin', axis: 'z' }), T('flower', 'fur', .95, [2.1, 1.1, 0], { color: '#ff9a1a', rot: [70, 0, 0], anim: 'spin', axis: 'z' }), T('cross', 'fur', .6, [-.3, 1.8, 0], { color: '#ff3d3d', thick: .8, rot: [10, 20, 30], anim: 'wobble' }), T('sphere', 'fur', .6, [.1, -.1, .4], { color: '#5a2bff', anim: 'pulse' }), T('cage', 'fur', .95, [-2.1, -1.2, 0], { color: '#a23bff', amount: .25, thick: .6, anim: 'tumble' }), T('ring', 'fur', .75, [.6, 1.4, -.5], { color: '#ff6ad5', thick: .5, rot: [-30, 40, 0], anim: 'float' }), T('jack', 'fur', .55, [-.4, -1.6, .3], { color: '#3fd8d0', anim: 'tumble' })] },
 };
 
-const DEF_SCENE = () => ({ style: 'irid', fmt: '1080x1080', loop: 16, rate: 1, fill: .9, autofit: true, orbit: 0, exposure: STYLES.irid.exposure, grain: STYLES.irid.grain, vig: STYLES.irid.vig, sparkles: false, envI: 1, envRot: 0, key: 0, keyEl: 45, shadows: false, glow: 0, glowThr: .85, glowR: .4, gsize: 1, gcol: false, floor: 'none', floorOp: .45, floorY: -1.9, bgMode: 'style', bg1: '#d9c83a', bg2: '#3f6ed8', bg3: '#8fd0f5', objects: [] });
+const DEF_SCENE = () => ({ style: 'irid', fmt: '1080x1080', loop: 16, rate: 1, fill: .9, autofit: true, spinDir: 1, turns: 1, tilt: 13, orbit: 0, exposure: STYLES.irid.exposure, grain: STYLES.irid.grain, vig: STYLES.irid.vig, sparkles: false, envI: 1, envRot: 0, key: 0, keyEl: 45, shadows: false, glow: 0, glowThr: .85, glowR: .4, gsize: 1, gcol: false, floor: 'none', floorOp: .45, floorY: -1.9, bgMode: 'style', bg1: '#d9c83a', bg2: '#3f6ed8', bg3: '#8fd0f5', objects: [] });
 const STYLE_KEYS = ['grain', 'vig', 'sparkles', 'exposure', 'envI', 'envRot', 'key', 'keyEl', 'shadows', 'glow', 'glowThr', 'glowR', 'gsize', 'gcol', 'floor', 'floorOp', 'floorY'];
 let S = DEF_SCENE(), sel = null;
 const MAX_OBJ = 3;
@@ -685,7 +685,7 @@ function animate(tt) {
     const spinAng = TAU * n * tt / L + o.phase * TAU;
     switch (o.anim) {
       case 'turn': { // steady spin about the upright axis, slightly tilted, as on hoffmandesign; the object's own pose rides along
-        _qb.setFromEuler(v.root.rotation); _qs.setFromEuler(_eu.set(.22, -1 + TAU * n * tt / L, 0)); a.quaternion.copy(_qb).invert().multiply(_qs).multiply(_qb); break; }
+        _qb.setFromEuler(v.root.rotation); _qs.setFromEuler(_eu.set((S.tilt ?? 13) * Math.PI / 180, -1 + (S.spinDir ?? 1) * TAU * n * (S.turns || 1) * tt / L, 0)); a.quaternion.copy(_qb).invert().multiply(_qs).multiply(_qb); break; }
       case 'spin': a.rotation[o.axis] = spinAng; break;
       case 'float': a.position.y = .22 * Math.sin(ph); a.rotation.y = .25 * Math.sin(ph + 1); a.rotation.z = .08 * Math.sin(ph * 2); break;
       case 'spinfloat': a.rotation[o.axis] = spinAng; a.position.y = .2 * Math.sin(ph); break;
@@ -754,11 +754,11 @@ function stepFit(dt) {
 }
 
 /* =================== render loop + sizing =================== */
-let W = 1080, H = 1080, quality = .75, override = null;
+let W = 0, H = 0, quality = matchMedia('(pointer: coarse)').matches ? .75 : 1, override = null;
 function fmtSize() { const [w, h] = S.fmt.split('x').map(Number); return [w, h]; }
 function sizeRenderer() {
   const [fw, fh] = override || fmtSize(); let w = fw, h = fh;
-  if (!override) { const r = $('frame').getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), k = Math.min(1, Math.min(r.width / fw, r.height / fh) * dpr * quality); w = Math.max(64, Math.round(fw * k)); h = Math.max(64, Math.round(fh * k)); }
+  if (!override) { const r = $('frame').getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), k = Math.min(2, Math.min(r.width / fw, r.height / fh) * dpr * quality); w = Math.max(64, Math.round(fw * k)); h = Math.max(64, Math.round(fh * k)); }
   if (!override) { const r = $('frame').getBoundingClientRect(), k = Math.min(r.width / fw, r.height / fh), cw = Math.floor(fw * k) + 'px', ch = Math.floor(fh * k) + 'px'; if (canvas.style.width !== cw || canvas.style.height !== ch) { canvas.style.width = cw; canvas.style.height = ch; } }
   if (w !== W || h !== H) { W = w; H = h; renderer.setSize(W, H, false); glowRT.setSize(Math.max(32, W >> 1), Math.max(32, H >> 1)); bloom.setSize(W, H); }
   camera.aspect = fw / fh; camera.updateProjectionMatrix(); ovMat.uniforms.uRes.value.set(W, H); ovMat.uniforms.uGS.value = Math.max(1, S.gsize * W / fw);
@@ -885,10 +885,10 @@ $('ed').addEventListener('input', e => {
 });
 
 /* =================== scene controls =================== */
-const sceneKeys = ['loop', 'orbit', 'exposure', 'grain', 'gsize', 'gcol', 'vig', 'sparkles', 'envI', 'envRot', 'key', 'keyEl', 'shadows', 'glow', 'glowThr', 'glowR', 'floor', 'floorOp', 'floorY', 'bgMode', 'bg1', 'bg2', 'bg3', 'fmt', 'fill', 'autofit'];
+const sceneKeys = ['loop', 'orbit', 'exposure', 'grain', 'gsize', 'gcol', 'vig', 'sparkles', 'envI', 'envRot', 'key', 'keyEl', 'shadows', 'glow', 'glowThr', 'glowR', 'floor', 'floorOp', 'floorY', 'bgMode', 'bg1', 'bg2', 'bg3', 'fmt', 'fill', 'autofit', 'tilt'];
 const BG_LABELS = { solid: ['Colour'], linear: ['Top', 'Middle', 'Bottom'], radial: ['Centre', 'Edge'], glow: ['Base', 'Glow'] };
 function syncScene() {
-  for (const k of sceneKeys) { const el = $(k); if (el.type === 'checkbox') el.checked = !!S[k]; else el.value = S[k]; const out = k === 'fill' ? $('fillOut') : el.parentElement.querySelector('output'); if (out) out.textContent = k === 'loop' ? S[k] + ' s' : k === 'orbit' ? (S[k] ? S[k] + ' turn' + (S[k] > 1 ? 's' : '') : 'Off') : k === 'envRot' || k === 'keyEl' ? Math.round(S[k]) + '°' : k === 'gsize' ? (+S[k]).toFixed(1) + ' px' : k === 'fill' ? Math.round(S[k] * 100) + '%' : (+S[k]).toFixed(2); }
+  for (const k of sceneKeys) { const el = $(k); if (el.type === 'checkbox') el.checked = !!S[k]; else el.value = S[k]; const out = k === 'fill' ? $('fillOut') : k === 'tilt' ? $('tiltOut') : el.parentElement.querySelector('output'); if (out) out.textContent = k === 'loop' ? S[k] + ' s' : k === 'orbit' ? (S[k] ? S[k] + ' turn' + (S[k] > 1 ? 's' : '') : 'Off') : k === 'envRot' || k === 'keyEl' ? Math.round(S[k]) + '°' : k === 'gsize' ? (+S[k]).toFixed(1) + ' px' : k === 'fill' ? Math.round(S[k] * 100) + '%' : k === 'tilt' ? Math.round(S[k]) + '°' : (+S[k]).toFixed(2); }
   const lab = BG_LABELS[S.bgMode] || []; ['bg1', 'bg2', 'bg3'].forEach((k, i) => { $(k + 'Row').hidden = !lab[i]; if (lab[i]) $(k + 'Row').querySelector('label').textContent = lab[i]; });
   $('bgPresets').querySelectorAll('button').forEach((b, i) => { const p = BG_PRESETS[i], on = S.bgMode === p[1] && S.bg1 === p[2] && (!p[3] || S.bg2 === p[3]) && (!p[4] || S.bg3 === p[4]); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
@@ -900,9 +900,9 @@ for (const k of sceneKeys) $(k).addEventListener('input', e => {
 $('bgPresets').innerHTML = BG_PRESETS.map((p, i) => `<button data-i="${i}" title="${esc(p[0])}" aria-label="${esc(p[0])} background"><i style="background:${bgCss(p)}"></i>${esc(p[0])}</button>`).join('');
 $('bgPresets').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const p = BG_PRESETS[+b.dataset.i]; S.bgMode = p[1]; S.bg1 = p[2]; S.bg2 = p[3] || p[2]; S.bg3 = p[4] || p[3] || p[2]; applyEnv(); syncScene(); commit(); });
 $('styleLight').onclick = () => { const st = STYLES[S.style]; for (const k of STYLE_KEYS) S[k] = st[k]; syncScene(); commit(); };
-$('quality').addEventListener('input', e => { quality = +e.target.value; });
+$('quality').value = quality; $('quality').addEventListener('input', e => { quality = +e.target.value; });
 $('gizmo').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; gizmo.setMode(b.dataset.m); for (const x of $('gizmo').children) x.classList.toggle('on', x === b); });
-function playUI() { $('play').textContent = playing ? 'Pause' : 'Play'; $('play').setAttribute('aria-pressed', !playing); $('rate').querySelectorAll('button').forEach(b => { const on = +b.dataset.r === (S.rate || 1); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+function playUI() { spinUI(); $('play').textContent = playing ? 'Pause' : 'Play'; $('play').setAttribute('aria-pressed', !playing); $('rate').querySelectorAll('button').forEach(b => { const on = +b.dataset.r === (S.rate || 1); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
 $('recentre').onclick = () => {
   // move the group of objects so its centre sits in the middle, face it front on and fit it to the frame
   const { c } = sceneSphere(); if (c.length() > .01) { for (const o of S.objects) o.pos = [+(o.pos[0] - c.x).toFixed(2), +(o.pos[1] - c.y).toFixed(2), +(o.pos[2] - c.z).toFixed(2)]; rebuildAll(); commit(); }
@@ -910,6 +910,10 @@ $('recentre').onclick = () => {
   refit(true, true); status('Centred and fitted to the frame.');
 };
 $('play').onclick = () => { playing = !playing; playUI(); };
+function spinUI() { for (const [id, k] of [['spinDir', 'spinDir'], ['turns', 'turns']]) $(id).querySelectorAll('button').forEach(b => { const on = +b.dataset.v === +(S[k] ?? 1); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+for (const k of ['spinDir', 'turns']) $(k).addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; S[k] = +b.dataset.v;
+  if (k === 'spinDir' && S.spinDir && S.objects.some(o => o.anim !== 'turn')) { S.objects.forEach(o => o.anim = 'turn'); rebuildAll(); }
+  spinUI(); commit(); });
 $('rate').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; S.rate = +b.dataset.r; if (!playing) playing = true; playUI(); commit(); });
 
 /* =================== history + persistence =================== */
