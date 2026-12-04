@@ -955,25 +955,82 @@ $('styles').addEventListener('click', e => {
 const TPL_SW = { 'Glass trio': '#3a3a3e', 'Iridescent scatter': 'linear-gradient(135deg,#ff4fd8,#3be6ff,#ffd84a)', 'Lavender pile': 'linear-gradient(135deg,#c9b9ff,#6a66d6)', 'Chrome spirals': 'linear-gradient(135deg,#dfe6ff,#4b5a8a)', 'Fluffy party': 'linear-gradient(135deg,#ff6a1f,#ff6ad5,#7ee03a)', 'Prism band': 'conic-gradient(#ff2030,#ffe820,#30ff60,#20d0ff,#b030ff,#ff2030)', 'Holo nut': 'linear-gradient(135deg,#ff6b8a,#ffd27a,#7dffb0,#7ab8ff)', 'Frosted trio': 'linear-gradient(135deg,#ff5a3a,#ffd41a 50%,#9a4cff)', 'Stone relics': 'linear-gradient(135deg,#c4c1ba 50%,#d9c83a 50%)', 'Stone medallion': 'linear-gradient(135deg,#c4c1ba 50%,#3db83a 50%)', 'Stone crescent': 'linear-gradient(135deg,#c4c1ba 50%,#5b48c8 50%)', 'Chrome thorns': 'linear-gradient(135deg,#e8eeff,#ff9ad8 40%,#3f6ed8 60%)', 'Chrome flames': 'linear-gradient(135deg,#9fd8ff,#c0581a 50%,#f2121c 60%)', 'Neon slime': 'linear-gradient(135deg,#e8e4f4,#3dff6e 40%,#10285e 60%)' };
 $('tpls').innerHTML = Object.keys(TEMPLATES).map(n => `<button data-t="${esc(n)}"><i style="background:${TPL_SW[n]}"></i>${esc(n)}</button>`).join('');
 $('tpls').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { loadTemplate(b.dataset.t); status('Loaded the ' + b.dataset.t + ' template.'); } });
-$('lib').innerHTML = SHAPE_IDS.map(id => `<button data-sh="${id}" title="Add a ${esc(SH[id].name.toLowerCase())}"><span class="ph2" id="th-${id}"></span>${esc(SH[id].name)}</button>`).join('');
-$('lib').addEventListener('click', e => { const b = e.target.closest('[data-sh]'); if (!b) return; addObjects([{ shape: b.dataset.sh }]); });
+/* ---- uploaded 3D models: GLB / GLTF / OBJ / STL / PLY / FBX, kept in this browser's IndexedDB ---- */
+const UP_IDS = [], MODEL_EXT = /\.(glb|gltf|obj|stl|ply|fbx)$/i, MAX_TRIS = 800000;
+const allShapes = () => [...SHAPE_IDS, ...UP_IDS];
+function idb() { return new Promise((ok, no) => { try { const r = indexedDB.open('threed-models', 1); r.onupgradeneeded = () => r.result.createObjectStore('m', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } }); }
+async function idbDo(mode, fn) { const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction('m', mode), st = tx.objectStore('m'), r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); }); }
+function registerModel(rec) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(rec.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(rec.nor, 3));
+  SH[rec.id] = { id: rec.id, name: rec.name, a: null, t: null, up: true, make: () => g.clone() }; if (!UP_IDS.includes(rec.id)) UP_IDS.push(rec.id);
+}
+async function loadUploads() { try { const all = await Promise.race([idbDo('readonly', st => st.getAll()), new Promise(r => setTimeout(() => r([]), 2500))]); (all || []).sort((a, b) => a.t - b.t).forEach(registerModel); } catch (e) { } }
+async function parseModel(files) {
+  const main = files.find(f => /\.(glb|gltf)$/i.test(f.name)) || files.find(f => MODEL_EXT.test(f.name)); if (!main) throw new Error('Choose a .glb, .gltf, .obj, .stl, .ply or .fbx file.');
+  const ext = main.name.split('.').pop().toLowerCase(), urls = {}; for (const f of files) urls[f.name] = URL.createObjectURL(f);
+  const mgr = new THREE.LoadingManager(); mgr.setURLModifier(u => { const n = decodeURIComponent(u.split(/[\\/]/).pop().split('?')[0]); return urls[n] || u; });
+  let root;
+  try {
+    if (ext === 'glb' || ext === 'gltf') { const { GLTFLoader } = await import('./lib/loaders/GLTFLoader.js'); root = (await new GLTFLoader(mgr).loadAsync(urls[main.name])).scene; }
+    else if (ext === 'obj') { const { OBJLoader } = await import('./lib/loaders/OBJLoader.js'); root = new OBJLoader(mgr).parse(await main.text()); }
+    else if (ext === 'fbx') { const { FBXLoader } = await import('./lib/loaders/FBXLoader.js'); root = new FBXLoader(mgr).parse(await main.arrayBuffer(), ''); }
+    else { const mod = ext === 'stl' ? await import('./lib/loaders/STLLoader.js') : await import('./lib/loaders/PLYLoader.js'); const L = ext === 'stl' ? mod.STLLoader : mod.PLYLoader; root = new THREE.Mesh(new L(mgr).parse(await main.arrayBuffer())); }
+  } finally { setTimeout(() => Object.values(urls).forEach(u => URL.revokeObjectURL(u)), 4000); }
+  root.updateMatrixWorld(true); const parts = []; let tris = 0;
+  root.traverse(m => { if (!m.isMesh || !m.geometry || !m.geometry.attributes.position) return; let g = m.geometry.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); g.morphAttributes = {};
+    if (g.index) g = g.toNonIndexed(); g.applyMatrix4(m.matrixWorld); if (!g.attributes.normal) g.computeVertexNormals(); tris += g.attributes.position.count / 3; parts.push(g); });
+  if (!parts.length) throw new Error('That file has no solid surfaces in it.');
+  if (tris > MAX_TRIS) throw new Error(`That model has ${Math.round(tris / 1000)}k triangles. Keep it under ${MAX_TRIS / 1000}k for smooth playback.`);
+  const g = merge(parts); return { name: main.name.replace(/\.[^.]+$/, '').slice(0, 22) || 'Model', pos: g.attributes.position.array, nor: g.attributes.normal.array, tris };
+}
+async function addModelFiles(list) {
+  const files = [...list]; if (!files.length) return; status('Reading ' + files[0].name + '…');
+  try {
+    const m = await parseModel(files), rec = { id: 'u' + Date.now().toString(36), t: Date.now(), ...m }; delete rec.tris;
+    registerModel(rec); try { await idbDo('readwrite', st => st.put(rec)); } catch (e) { }
+    renderLib(); makeThumbs([rec.id]); renderEditor();
+    const made = addObjects([{ shape: rec.id, rot: [0, 0, 0] }]);
+    status(`Added ${rec.name} (${Math.round(m.tris).toLocaleString()} triangles) to your shape library${made.length ? '' : '. The canvas is full, so delete an object to place it'}.`);
+  } catch (e) { status('Could not load that model: ' + (e && e.message ? e.message : 'unknown error')); }
+}
+async function deleteModel(id) {
+  try { await idbDo('readwrite', st => st.delete(id)); } catch (e) { }
+  const i = UP_IDS.indexOf(id); if (i >= 0) UP_IDS.splice(i, 1);
+  const n = S.objects.length; S.objects = S.objects.filter(o => o.shape !== id); if (S.objects.length !== n) { sel = null; rebuildAll(); commit(); }
+  delete SH[id]; renderLib(); renderEditor(); status('Removed the model from your library.');
+}
+function renderLib() {
+  const tile = (id, up) => `<div class="lt${up ? ' up' : ''}"><button data-sh="${id}" title="Add ${up ? '' : 'a '}${esc(SH[id].name.toLowerCase())}"><span class="ph2" id="th-${id}"></span>${esc(SH[id].name)}</button>${up ? `<button class="del" data-del="${id}" title="Remove ${esc(SH[id].name)} from the library" aria-label="Remove ${esc(SH[id].name)}">×</button>` : ''}</div>`;
+  $('lib').innerHTML = `<div class="lt"><button class="addm" id="addModel" title="Upload a 3D model: GLB, GLTF, OBJ, STL, PLY or FBX"><span class="ph2 plus">+</span>Upload model</button></div>` + UP_IDS.map(id => tile(id, true)).join('') + SHAPE_IDS.map(id => tile(id, false)).join('');
+  for (const id of allShapes()) { const u = thumbCache.get(id); const ph = $('th-' + id); if (u && ph) { const img = new Image(); img.alt = ''; img.src = u; ph.replaceWith(img); } }
+}
+const thumbCache = new Map();
+$('lib').addEventListener('click', e => {
+  if (e.target.closest('#addModel')) { $('modelFile').click(); return; }
+  const d = e.target.closest('[data-del]'); if (d) { deleteModel(d.dataset.del); return; }
+  const b = e.target.closest('[data-sh]'); if (!b) return; addObjects([{ shape: b.dataset.sh, ...(SH[b.dataset.sh].up ? { rot: [0, 0, 0] } : {}) }]);
+});
+$('modelFile').addEventListener('change', e => { addModelFiles(e.target.files); e.target.value = ''; });
+document.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === 'file')) e.preventDefault(); });
+document.addEventListener('drop', e => { const fs = [...(e.dataTransfer?.files || [])]; if (fs.some(f => MODEL_EXT.test(f.name))) { e.preventDefault(); addModelFiles(fs); } });
+renderLib();
 const EXAMPLES = ['prism acrylic ring', 'holo frosted glass hex nut', 'red frosted resin gear and a purple resin pipe', 'carved stone tablet with a sunburst', 'liquid chrome flames', 'two chrome thorn webs', 'neon slime web', 'three fluffy pink donuts', 'a spinning glass knot', 'iridescent spiky ball and a holographic cube', 'big chrome coil, floating', 'lavender squiggle with a gold ring', 'two speckled gems tumbling'];
 $('examples').innerHTML = EXAMPLES.map(x => `<button data-x="${esc(x)}">${esc(x)}</button>`).join('');
 $('examples').addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (b) { $('prompt').value = b.dataset.x; $('prompt').focus(); } });
 
 // thumbnails rendered once, in idle slices
-function makeThumbs() {
+function makeThumbs(ids = allShapes()) {
   let tr; try { tr = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch (e) { return; }
   tr.setSize(96, 96, false); tr.toneMapping = THREE.ACESFilmicToneMapping; tr.outputColorSpace = THREE.SRGBColorSpace;
   const ts = new THREE.Scene(), pm = new THREE.PMREMGenerator(tr); ts.environment = pm.fromScene(envScene('chrome'), .03).texture;
   const cam = new THREE.PerspectiveCamera(30, 1, .1, 50); cam.position.set(0, 1.2, 4.6); cam.lookAt(0, 0, 0);
   const mat = new THREE.MeshPhysicalMaterial({ color: '#c9d3f5', metalness: 1, roughness: .25 }); let i = 0;
   const step = () => {
-    if (i >= SHAPE_IDS.length) { tr.dispose(); return; }
-    const id = SHAPE_IDS[i++], m = new THREE.Mesh(getGeo({ shape: id, amount: .5, thick: .5, seed: .42 }, true), mat); m.rotation.set(.35, .6, 0); ts.add(m);
+    if (i >= ids.length) { tr.dispose(); return; }
+    const id = ids[i++]; if (!SH[id]) { step(); return; } const m = new THREE.Mesh(getGeo({ shape: id, amount: .5, thick: .5, seed: .42 }, true), mat); m.rotation.set(.35, .6, 0); ts.add(m);
     tr.setClearColor(0, 0); tr.render(ts, cam); ts.remove(m);
-    const ph = $('th-' + id); if (ph) { const img = new Image(); img.alt = ''; img.src = tr.domElement.toDataURL(); ph.replaceWith(img); }
-    (window.requestIdleCallback || (f => setTimeout(f, 30)))(step);
+    const url = tr.domElement.toDataURL(); thumbCache.set(id, url); const ph = $('th-' + id); if (ph) { const img = new Image(); img.alt = ''; img.src = url; ph.replaceWith(img); }
+    window.requestIdleCallback ? requestIdleCallback(step, { timeout: 250 }) : setTimeout(step, 30);
   };
   step();
 }
@@ -1002,7 +1059,7 @@ function renderEditor(light) {
   if (light) { for (const el of $('ed').querySelectorAll('[data-k]')) { const k = el.dataset.k; let v; if (k.startsWith('pos')) v = o.pos[+k[3]]; else if (k.startsWith('rot')) v = o.rot[+k[3]]; else v = o[k]; if (v === undefined || document.activeElement === el) continue; el.value = v; const out = el.parentElement.querySelector('output'); if (out) out.textContent = k.startsWith('rot') ? Math.round(v) + '°' : (+v).toFixed(2); } return; }
   const s = SH[o.shape];
   $('ed').innerHTML = `
-    <div class="row full"><label for="e-shape">Shape</label><select id="e-shape" data-k="shape">${opt(Object.fromEntries(SHAPE_IDS.map(i => [i, SH[i].name])), o.shape)}</select></div>
+    <div class="row full"><label for="e-shape">Shape</label><select id="e-shape" data-k="shape">${opt(Object.fromEntries(allShapes().map(i => [i, SH[i].name])), o.shape)}</select></div>
     <div class="row full"><label for="e-finish">Finish</label><select id="e-finish" data-k="finish">${opt(FIN, o.finish)}</select></div>
     <div class="row full"><label for="e-color">${o.finish === 'glass' ? 'Glass tint' : o.finish === 'fur' || o.finish === 'satin' || o.finish === 'gold' || o.finish === 'speckle' ? 'Colour' : 'Tint'}</label><input type="color" id="e-color" data-k="color" value="${esc(o.color)}"></div>
     ${rowR('fx', FIN[o.finish].fxLabel, 0, 1, .01, o.fx)}
@@ -1222,6 +1279,7 @@ $('vid').onclick = () => {
 };
 
 /* =================== boot =================== */
+await loadUploads(); renderLib();
 let saved = null; try { saved = JSON.parse(localStorage.getItem('threed') || 'null'); } catch (e) { }
 if (saved && Array.isArray(saved.objects) && STYLES[saved.style]) { if (saved.customBg && !saved.bgMode) { saved.bgMode = 'solid'; saved.bg1 = saved.bg; } if (saved.lofi && !saved.look) saved.look = 'lofi'; S = { ...DEF_SCENE(), ...saved, objects: saved.objects.filter(o => SH[o.shape] && FIN[o.finish]).slice(0, MAX_OBJ) }; applyEnv(); syncScene(); renderStyles(); rebuildAll(); commit(); }
 else { applyStyleSettings('irid'); S.objects = [newObj({ shape: 'blob', finish: 'irid', amount: .6, size: 1.7, pos: [0, 0, 0], rot: [0, 0, 0], phase: 0 })]; sel = null; rebuildAll(); commit(); }

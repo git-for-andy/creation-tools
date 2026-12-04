@@ -108,6 +108,11 @@ textarea{width:100%;font:13px/1.4 "JetBrains Mono",monospace;padding:9px 10px;bo
 .bgp{margin-bottom:4px}
 .bgp button.on{border-color:var(--ink);background:rgba(255,255,255,.1)}
 .lib{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.lib .lt{position:relative;display:flex}
+.lib .lt>button[data-sh],.lib .addm{flex:1}
+.lib .del{position:absolute;top:2px;right:2px;min-height:0;width:20px;height:20px;padding:0;border-radius:50%;font-size:13px;line-height:1;background:rgba(0,0,0,.55);border:0;color:#fff;opacity:.85}
+.lib .plus{display:grid!important;place-items:center;font-size:28px;color:var(--on,#3d7dff);border:1px dashed var(--line2)}
+.lib .up>button[data-sh]{border-color:var(--on,#3d7dff)}
 .lib button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 2px 5px;border-radius:8px;min-height:0;font-size:9.5px;font-weight:400;color:var(--mute);line-height:1.1;border-color:var(--line)}
 .lib img,.lib .ph2{width:100%;aspect-ratio:1;border-radius:6px;background:rgba(0,0,0,.25);display:block}
 .obj{display:grid;grid-template-columns:12px minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:5px 6px 5px 8px;border-radius:8px;border:1px solid transparent;cursor:pointer}
@@ -176,7 +181,7 @@ body.nopanel #show{display:flex}
     <p class="note" id="pmsg"></p>
   </details>
   <details open><summary>Templates</summary><div class="tpls" id="tpls"></div></details>
-  <details><summary>Shape library</summary><div class="lib" id="lib"></div></details>
+  <details open><summary>Shape library</summary><div class="lib" id="lib"></div><input type="file" id="modelFile" accept=".glb,.gltf,.bin,.obj,.mtl,.stl,.ply,.fbx,.png,.jpg,.jpeg,model/gltf-binary,model/gltf+json,model/stl,model/obj" multiple hidden><p class="note">Upload a GLB, GLTF, OBJ, STL, PLY or FBX file, or drop one on the page. Uploads stay in this browser.</p></details>
   <details open><summary>Objects <span id="count"></span></summary><div id="list"></div></details>
   <details open><summary>Selected object</summary><div id="ed"></div></details>
   <details open><summary>Background</summary>
