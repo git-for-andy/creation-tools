@@ -41,8 +41,14 @@ button:disabled,select:disabled{opacity:.4;cursor:not-allowed}
 aside#panel{position:fixed;top:16px;right:16px;bottom:16px;width:calc(var(--pw) - 28px);overflow:auto;padding:0 18px 18px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent;transition:transform .25s,opacity .25s}
 body.nopanel aside#panel{transform:translateX(110%);opacity:0;pointer-events:none}
 .ph{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:14px 0 10px;margin:0 -18px;padding-left:18px;padding-right:12px;background:rgba(28,25,23,.97);border-bottom:1px solid var(--line);border-radius:14px 14px 0 0}
+.ph{flex-wrap:wrap;row-gap:10px}
+.pbar{flex-basis:100%;display:flex;align-items:center;gap:10px;padding-right:6px}
+.pbar #play{min-width:78px;min-height:36px}
+.pbar .pl{color:var(--mute);font-size:12px;margin-left:auto}
+.pbar .seg button{min-height:36px;padding:0 10px;color:var(--ink,inherit)}
+body.full #lib button{opacity:.4}
 .ph b{font-weight:600;font-size:13.5px}
-.ph button{border:0;background:none;color:var(--mute);min-height:28px;padding:0 6px;display:flex;gap:8px;align-items:center}
+.ph>button{border:0;background:none;color:var(--mute);min-height:28px;padding:0 6px;display:flex;gap:8px;align-items:center}
 kbd{font:500 11px "JetBrains Mono",monospace;border:1px solid var(--line2);border-radius:4px;padding:1px 5px;color:var(--ink)}
 .sub{color:var(--mute);margin:10px 0 2px;font-size:12px}
 details{border-bottom:1px solid var(--line);padding:4px 0 12px}
@@ -114,7 +120,7 @@ body.nopanel #show{display:flex}
   .brand{position:absolute;left:12px}
   aside#panel{position:static;width:auto;margin:0 10px 16px;transform:none!important;opacity:1!important;pointer-events:auto!important;overflow:visible}
   .ph{position:static}
-  #show,.ph button{display:none!important}
+  #show,.ph>button{display:none!important}
 }
 #shareCard{background:rgba(28,25,23,.97);box-shadow:0 12px 40px rgba(0,0,0,.5);position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;width:min(420px,calc(100vw - 24px));padding:14px 16px;border-radius:16px}
 #shareCard .sc-t{font-size:14px;margin-bottom:10px}#shareCard .sc-t span{color:var(--mute);margin-left:6px}
@@ -132,14 +138,15 @@ body.nopanel #show{display:flex}
   <div class="brand">THREE-D <span>glass · chrome · stone · fur</span></div>
   <p class="st" id="st" role="status"></p>
   <div class="dock glass">
-    <button id="play" class="pri">Pause</button>
     <div class="seg" id="gizmo" role="group" aria-label="Edit mode"><button data-m="translate" class="on">Move</button><button data-m="rotate">Rotate</button><button data-m="scale">Scale</button></div>
     <button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
   </div>
 </div>
 <button id="show" class="glass">Show panel <kbd>H</kbd></button>
 <aside id="panel" class="glass" aria-label="Controls">
-  <header class="ph"><b>Three-D Studio</b><button id="hide" title="Hide the panel">Hide <kbd>H</kbd></button></header>
+  <header class="ph"><b>Three-D Studio</b><button id="hide" title="Hide the panel">Hide <kbd>H</kbd></button>
+    <div class="pbar"><button id="play" class="pri" aria-pressed="false">Pause</button><span class="pl">Speed</span><div class="seg" id="rate" role="group" aria-label="Animation speed"><button data-r="0.25">¼×</button><button data-r="0.5">½×</button><button data-r="1">1×</button><button data-r="1.5">1½×</button><button data-r="2">2×</button></div></div>
+  </header>
   <p class="sub">Drag to orbit. Scroll or pinch to zoom. Click an object to select it.</p>
   <details open><summary>Style</summary>
     <div class="styles" id="styles"></div>

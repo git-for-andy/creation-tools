@@ -521,10 +521,10 @@ function envScene(key) {
 }
 
 /* =================== state =================== */
-const ANIMS = { none: 'None', sway: 'Sway', spin: 'Spin', float: 'Float', spinfloat: 'Spin + float', tumble: 'Tumble', wobble: 'Wobble', pulse: 'Pulse', orbit: 'Orbit', bounce: 'Bounce' };
+const ANIMS = { turn: 'Turntable', none: 'None', sway: 'Sway', spin: 'Spin', float: 'Float', spinfloat: 'Spin + float', tumble: 'Tumble', wobble: 'Wobble', pulse: 'Pulse', orbit: 'Orbit', bounce: 'Bounce' };
 function newObj(p = {}) {
   const fin = p.finish || STYLES[S.style].fin;
-  return { id: uid(), shape: 'sphere', finish: fin, color: FIN[fin].color, amount: .5, thick: .5, seed: Math.random(), fx: FIN[fin].fx ?? .5, size: 1, pos: [0, 0, 0], rot: [0, 0, 0], anim: 'float', speed: 1, axis: 'y', phase: Math.random(), ...p, ...(fin === 'fur' && !p.color ? { color: FUR_COLS[Math.random() * FUR_COLS.length | 0] } : {}) };
+  return { id: uid(), shape: 'sphere', finish: fin, color: FIN[fin].color, amount: .5, thick: .5, seed: Math.random(), fx: FIN[fin].fx ?? .5, size: 1, pos: [0, 0, 0], rot: [0, 0, 0], anim: 'turn', speed: 1, axis: 'y', phase: Math.random(), ...p, ...(fin === 'fur' && !p.color ? { color: FUR_COLS[Math.random() * FUR_COLS.length | 0] } : {}) };
 }
 const T = (shape, finish, size, pos, extra = {}) => ({ shape, finish, size, pos, ...extra });
 const TEMPLATES = {
@@ -544,13 +544,26 @@ const TEMPLATES = {
   'Fluffy party': { style: 'fluffy', objs: [T('blob', 'fur', 1.0, [-1.8, 1.1, 0], { color: '#ffb21a', amount: .6, anim: 'float' }), T('donut', 'fur', .9, [2.0, -1.2, 0], { color: '#7ee03a', rot: [50, 0, 0], anim: 'spin', axis: 'z' }), T('flower', 'fur', .95, [2.1, 1.1, 0], { color: '#ff9a1a', rot: [70, 0, 0], anim: 'spin', axis: 'z' }), T('cross', 'fur', .6, [-.3, 1.8, 0], { color: '#ff3d3d', thick: .8, rot: [10, 20, 30], anim: 'wobble' }), T('sphere', 'fur', .6, [.1, -.1, .4], { color: '#5a2bff', anim: 'pulse' }), T('cage', 'fur', .95, [-2.1, -1.2, 0], { color: '#a23bff', amount: .25, thick: .6, anim: 'tumble' }), T('ring', 'fur', .75, [.6, 1.4, -.5], { color: '#ff6ad5', thick: .5, rot: [-30, 40, 0], anim: 'float' }), T('jack', 'fur', .55, [-.4, -1.6, .3], { color: '#3fd8d0', anim: 'tumble' })] },
 };
 
-const DEF_SCENE = () => ({ style: 'irid', fmt: '1080x1080', loop: 8, orbit: 0, exposure: STYLES.irid.exposure, grain: STYLES.irid.grain, vig: STYLES.irid.vig, sparkles: false, envI: 1, envRot: 0, key: 0, keyEl: 45, shadows: false, glow: 0, glowThr: .85, glowR: .4, gsize: 1, gcol: false, floor: 'none', floorOp: .45, floorY: -1.9, bgMode: 'style', bg1: '#d9c83a', bg2: '#3f6ed8', bg3: '#8fd0f5', objects: [] });
+const DEF_SCENE = () => ({ style: 'irid', fmt: '1080x1080', loop: 16, rate: 1, orbit: 0, exposure: STYLES.irid.exposure, grain: STYLES.irid.grain, vig: STYLES.irid.vig, sparkles: false, envI: 1, envRot: 0, key: 0, keyEl: 45, shadows: false, glow: 0, glowThr: .85, glowR: .4, gsize: 1, gcol: false, floor: 'none', floorOp: .45, floorY: -1.9, bgMode: 'style', bg1: '#d9c83a', bg2: '#3f6ed8', bg3: '#8fd0f5', objects: [] });
 const STYLE_KEYS = ['grain', 'vig', 'sparkles', 'exposure', 'envI', 'envRot', 'key', 'keyEl', 'shadows', 'glow', 'glowThr', 'glowR', 'gsize', 'gcol', 'floor', 'floorOp', 'floorY'];
 let S = DEF_SCENE(), sel = null;
+const MAX_OBJ = 3;
+function fitThree(objs) {
+  // keep the three biggest, in their original order, and centre them in the frame
+  const keep = objs.map((o, i) => [o, i]).sort((a, b) => b[0].size - a[0].size).slice(0, MAX_OBJ).sort((a, b) => a[1] - b[1]).map(a => ({ ...a[0], pos: [...a[0].pos] }));
+  if (keep.length === 1) { keep[0].pos = [0, 0, 0]; return keep; }
+  if (objs.length > MAX_OBJ) { const cap = keep.length === 2 ? 1.35 : 1.05, big = Math.max(...keep.map(o => o.size)); keep.forEach((o, i) => { o.pos = [...LAYOUT[keep.length][i]]; o.size = +(o.size * cap / big).toFixed(2); }); return keep; }
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const o of keep) { x0 = Math.min(x0, o.pos[0] - o.size); x1 = Math.max(x1, o.pos[0] + o.size); y0 = Math.min(y0, o.pos[1] - o.size); y1 = Math.max(y1, o.pos[1] + o.size); }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  for (const o of keep) o.pos = [+(o.pos[0] - cx).toFixed(2), +(o.pos[1] - cy).toFixed(2), o.pos[2]];
+  return keep;
+}
+const LAYOUT = { 1: [[0, 0, 0]], 2: [[-1.55, 0, 0], [1.55, 0, 0]], 3: [[-1.7, -.85, 0], [1.7, -.85, 0], [0, 1.05, -.3]] };
 function loadTemplate(name, keepStyle) {
   const t = TEMPLATES[name]; if (!keepStyle) applyStyleSettings(t.style);
   if (t.bg) { S.bgMode = t.bg[0]; [S.bg1, S.bg2, S.bg3] = [t.bg[1], t.bg[2] || t.bg[1], t.bg[3] || t.bg[2] || t.bg[1]]; applyEnv(); syncScene(); }
-  S.objects = t.objs.map(o => newObj({ ...o, phase: o.phase ?? Math.random(), seed: o.seed ?? Math.random(), color: o.color || FIN[o.finish].color }));
+  S.objects = fitThree(t.objs).map(o => newObj({ ...o, anim: 'turn', phase: o.phase ?? Math.random(), seed: o.seed ?? Math.random(), color: o.color || FIN[o.finish].color }));
   sel = null; rebuildAll(); commit();
 }
 
@@ -670,6 +683,7 @@ function animate(tt) {
     a.position.set(0, 0, 0); a.rotation.set(0, 0, 0); a.scale.setScalar(1);
     const spinAng = TAU * n * tt / L + o.phase * TAU;
     switch (o.anim) {
+      case 'turn': a.rotation.set(.22, -1 + TAU * n * tt / L, 0); break; // steady tilted spin, as on hoffmandesign
       case 'spin': a.rotation[o.axis] = spinAng; break;
       case 'float': a.position.y = .22 * Math.sin(ph); a.rotation.y = .25 * Math.sin(ph + 1); a.rotation.z = .08 * Math.sin(ph * 2); break;
       case 'spinfloat': a.rotation[o.axis] = spinAng; a.position.y = .2 * Math.sin(ph); break;
@@ -739,7 +753,7 @@ function draw(tt, { transparent = false } = {}) {
 }
 function tick(now) {
   const dt = Math.min(.1, (now - last) / 1000); last = now;
-  if (rec) t = (now - recT0) / 1000 * recRate; else if (playing) t += dt;
+  if (rec) t = (now - recT0) / 1000 * recRate; else if (playing) t += dt * (S.rate || 1);
   controls.update(); sizeRenderer(); draw(t); requestAnimationFrame(tick);
 }
 
@@ -794,14 +808,14 @@ function makeThumbs() {
 /* =================== UI: object list + editor =================== */
 function swatchFor(o) { return o.finish === 'irid' ? 'linear-gradient(135deg,#ff4fd8,#3be6ff,#ffd84a)' : o.finish === 'lavender' ? 'linear-gradient(135deg,#c9b9ff,#ffc3a0)' : o.finish === 'pearl' ? 'linear-gradient(135deg,#7da2e8,#8ee0b0)' : o.finish === 'glass' ? 'linear-gradient(135deg,#fff,#666)' : esc(o.color); }
 function renderList() {
-  $('count').textContent = S.objects.length ? S.objects.length + (S.objects.length === 1 ? ' object' : ' objects') : '';
+  $('count').textContent = S.objects.length + ' of ' + MAX_OBJ; document.body.classList.toggle('full', S.objects.length >= MAX_OBJ);
   $('list').innerHTML = S.objects.length ? S.objects.map(o => `<div class="obj${o.id === sel ? ' on' : ''}" data-id="${o.id}" tabindex="0" role="button" aria-pressed="${o.id === sel}"><i style="background:${swatchFor(o)}"></i><span>${esc(SH[o.shape].name)} <small>${esc(FIN[o.finish].name)}</small></span><button data-a="dup" title="Duplicate">Copy</button><button data-a="del" title="Delete">Delete</button></div>`).join('')
     : '<p class="empty">No objects yet. Type a prompt, pick a template, or click a shape above.</p>';
 }
 $('list').addEventListener('click', e => {
   const row = e.target.closest('[data-id]'); if (!row) return; const id = row.dataset.id, act = e.target.closest('[data-a]')?.dataset.a;
   if (act === 'del') { S.objects = S.objects.filter(o => o.id !== id); if (sel === id) sel = null; rebuildAll(); commit(); return; }
-  if (act === 'dup') { const o = S.objects.find(x => x.id === id); const c = { ...JSON.parse(JSON.stringify(o)), id: uid(), phase: Math.random() }; c.pos = [o.pos[0] + .6, o.pos[1] - .4, o.pos[2]]; S.objects.push(c); sel = c.id; rebuildAll(); commit(); return; }
+  if (act === 'dup') { if (S.objects.length >= MAX_OBJ) { status(`The canvas holds ${MAX_OBJ} objects. Delete one to duplicate this.`); return; } const o = S.objects.find(x => x.id === id); const c = { ...JSON.parse(JSON.stringify(o)), id: uid(), phase: Math.random() }; c.pos = [o.pos[0] + .6, o.pos[1] - .4, o.pos[2]]; S.objects.push(c); sel = c.id; rebuildAll(); commit(); return; }
   select(id);
 });
 $('list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.id) select(e.target.dataset.id); });
@@ -857,7 +871,9 @@ $('bgPresets').addEventListener('click', e => { const b = e.target.closest('[dat
 $('styleLight').onclick = () => { const st = STYLES[S.style]; for (const k of STYLE_KEYS) S[k] = st[k]; syncScene(); commit(); };
 $('quality').addEventListener('input', e => { quality = +e.target.value; });
 $('gizmo').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; gizmo.setMode(b.dataset.m); for (const x of $('gizmo').children) x.classList.toggle('on', x === b); });
-$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
+function playUI() { $('play').textContent = playing ? 'Pause' : 'Play'; $('play').setAttribute('aria-pressed', !playing); $('rate').querySelectorAll('button').forEach(b => { const on = +b.dataset.r === (S.rate || 1); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+$('play').onclick = () => { playing = !playing; playUI(); };
+$('rate').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; S.rate = +b.dataset.r; if (!playing) playing = true; playUI(); commit(); });
 
 /* =================== history + persistence =================== */
 let hist = [], hi = -1, cto = null;
@@ -919,8 +935,12 @@ function placeNew(n, existing) {
 }
 function addObjects(list, replace) {
   if (replace) { S.objects = []; sel = null; }
-  const n = list.length, sizeK = n > 6 ? .7 : n > 3 ? .85 : 1, pos = list.length === 1 && !S.objects.length ? [[0, 0, 0]] : placeNew(n, S.objects);
-  const made = list.map((p, i) => newObj({ anim: 'float', ...p, size: (p.size || 1) * (replace || S.objects.length ? sizeK : 1.2), pos: p.pos || pos[i], rot: p.rot || [Math.round(Math.random() * 40 - 20), Math.round(Math.random() * 60 - 30), 0] }));
+  const room = MAX_OBJ - S.objects.length;
+  if (room <= 0) { status(`The canvas holds ${MAX_OBJ} objects. Delete one to add another.`); return []; }
+  if (list.length > room) status(`The canvas holds ${MAX_OBJ} objects, so I kept the first ${room}.`);
+  list = list.slice(0, room);
+  const n = list.length, sizeK = 1, pos = !S.objects.length ? LAYOUT[n] : placeNew(n, S.objects);
+  const made = list.map((p, i) => newObj({ anim: 'turn', ...p, size: (p.size || 1) * (n === 1 && !S.objects.length ? 1.2 : sizeK), pos: pos[i], rot: p.rot || [Math.round(Math.random() * 40 - 20), Math.round(Math.random() * 60 - 30), 0] }));
   S.objects.push(...made); sel = made[made.length - 1].id; rebuildAll(); commit(); return made;
 }
 let sampleFn = null;
@@ -929,10 +949,10 @@ async function aiParse(text) {
   const shapes = SHAPE_IDS.map(i => `${i} (${SH[i].name}${SH[i].a ? ', amount = ' + SH[i].a.toLowerCase() : ''}${SH[i].t ? ', thick = ' + SH[i].t.toLowerCase() : ''})`).join('; ');
   const prompt = `You turn a request for abstract 3D objects into JSON for a renderer. Use only these shapes: ${shapes}. Finishes: ${Object.entries(FIN).map(([k, v]) => k + ' (' + v.name + ')').join(', ')}. Animations: ${Object.keys(ANIMS).join(', ')}.
 Reply with only JSON: {"objects":[{"shape":"knot","finish":"glass","color":"#ffffff","size":1,"amount":0.5,"thick":0.5,"pos":[0,0,0],"rot":[0,0,0],"anim":"spin","speed":1}]}
-Rules: at most 12 objects; size 0.3-2; amount and thick 0-1; pos x within -3..3, y within -1.8..1.8, z within -1..1, spread objects so they do not overlap; rot in degrees; speed is an integer 1-4; color is a hex colour (use #ffffff for glass, iridescent, lavender and pearl unless a tint is asked for). Pick the closest shape when the exact one does not exist.
+Rules: at most 3 objects (1 is fine); place a single object at pos [0,0,0]; size 0.3-2; amount and thick 0-1; pos x within -3..3, y within -1.8..1.8, z within -1..1, spread objects so they do not overlap; rot in degrees; speed is an integer 1-4; color is a hex colour (use #ffffff for glass, iridescent, lavender and pearl unless a tint is asked for). Pick the closest shape when the exact one does not exist.
 Request: ${text.slice(0, 600)}`;
   const r = await sampleFn.json(prompt, { modelTier: 'quick' });
-  const arr = Array.isArray(r?.objects) ? r.objects.slice(0, 12) : [];
+  const arr = Array.isArray(r?.objects) ? r.objects.slice(0, MAX_OBJ) : [];
   return arr.filter(o => SH[o.shape]).map(o => {
     const v = { shape: o.shape };
     if (FIN[o.finish]) v.finish = o.finish; if (/^#[0-9a-f]{6}$/i.test(o.color || '')) v.color = o.color.toLowerCase();
@@ -947,12 +967,12 @@ async function runPrompt(replace) {
   const text = $('prompt').value.trim(); const msg = $('pmsg'); if (!text) { msg.textContent = 'Type what you want first, for example "two glass rings and a fluffy star".'; return; }
   if ($('useAI').checked && sampleFn) {
     msg.textContent = 'Asking Claude…'; $('create').disabled = $('createNew').disabled = true;
-    try { const objs = await aiParse(text); if (objs.length) { addObjects(objs, replace); msg.textContent = `Claude made ${objs.length} object${objs.length > 1 ? 's' : ''}.`; return; } msg.textContent = 'Claude did not return any shapes I can draw, so I read the prompt myself.'; }
+    try { const objs = await aiParse(text); if (objs.length) { const m = addObjects(objs, replace); if (m.length) msg.textContent = `Claude made ${m.length} object${m.length > 1 ? 's' : ''}.`; else msg.textContent = `The canvas already has ${MAX_OBJ} objects. Use Replace scene or delete one.`; return; } msg.textContent = 'Claude did not return any shapes I can draw, so I read the prompt myself.'; }
     catch (e) { msg.textContent = e && e.code === 'not_granted' ? 'Claude was not allowed for this page, so I read the prompt myself.' : 'Claude could not answer just now, so I read the prompt myself.'; if (e && (e.code === 'not_granted' || e.code === 'sampling_disabled')) { $('aiWrap').hidden = true; $('useAI').checked = false; } }
     finally { $('create').disabled = $('createNew').disabled = false; }
   }
   const { objs, mods } = parsePrompt(text);
-  if (objs.length) { addObjects(objs, replace); msg.textContent = `Made ${objs.length} object${objs.length > 1 ? 's' : ''}: ${[...new Set(objs.map(o => SH[o.shape].name.toLowerCase()))].join(', ')}.`; return; }
+  if (objs.length) { const m = addObjects(objs, replace); msg.textContent = m.length ? `Made ${m.length} object${m.length > 1 ? 's' : ''}: ${[...new Set(m.map(o => SH[o.shape].name.toLowerCase()))].join(', ')}.` : `The canvas already has ${MAX_OBJ} objects. Use Replace scene or delete one.`; return; }
   const o = S.objects.find(x => x.id === sel);
   if (mods && Object.keys(mods).length && o) { if (mods.finish && !mods.color) mods.color = mods.finish === 'fur' ? FUR_COLS[Math.random() * FUR_COLS.length | 0] : FIN[mods.finish].color; Object.assign(o, mods); buildVisual(o); renderEditor(); renderList(); commit(); msg.textContent = 'Updated the selected object.'; return; }
   msg.textContent = 'I could not find a shape in that. Try words like ring, knot, coil, blob, cube, star, spiral or donut' + (sampleFn ? ', or tick "Let Claude read the prompt".' : '.');
@@ -1007,7 +1027,7 @@ $('vid').onclick = () => {
   if (rec) return; if (!window.MediaRecorder || !canvas.captureStream) { status('Video recording is not supported in this browser.'); return; }
   const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'], mime = types.find(x => MediaRecorder.isTypeSupported(x)) || '';
   const ext = mime.includes('mp4') ? 'mp4' : 'webm', L = S.loop, sel_ = $('rlen').value; let dur, reps;
-  if (sel_ === 'loop') { reps = Math.max(1, Math.ceil(4 / L)); dur = L * reps; recRate = 1; } else { dur = +sel_; reps = Math.max(1, Math.round(dur / L)); recRate = reps * L / dur; }
+  const rt = S.rate || 1; if (sel_ === 'loop') { reps = Math.max(1, Math.ceil(4 * rt / L)); dur = L * reps / rt; recRate = rt; } else { dur = +sel_; reps = Math.max(1, Math.round(dur * rt / L)); recRate = reps * L / dur; }
   override = fmtSize(); sizeRenderer();
   const chunks = []; rec = new MediaRecorder(canvas.captureStream(30), { mimeType: mime || undefined, videoBitsPerSecond: 18e6 });
   rec.ondataavailable = e => e.data.size && chunks.push(e.data);
@@ -1018,9 +1038,9 @@ $('vid').onclick = () => {
 
 /* =================== boot =================== */
 let saved = null; try { saved = JSON.parse(localStorage.getItem('threed') || 'null'); } catch (e) { }
-if (saved && Array.isArray(saved.objects) && STYLES[saved.style]) { if (saved.customBg && !saved.bgMode) { saved.bgMode = 'solid'; saved.bg1 = saved.bg; } S = { ...DEF_SCENE(), ...saved, objects: saved.objects.filter(o => SH[o.shape] && FIN[o.finish]) }; applyEnv(); syncScene(); renderStyles(); rebuildAll(); commit(); }
-else { applyStyleSettings('irid'); loadTemplate('Iridescent scatter'); }
-if (!playing) $('play').textContent = 'Play';
+if (saved && Array.isArray(saved.objects) && STYLES[saved.style]) { if (saved.customBg && !saved.bgMode) { saved.bgMode = 'solid'; saved.bg1 = saved.bg; } S = { ...DEF_SCENE(), ...saved, objects: saved.objects.filter(o => SH[o.shape] && FIN[o.finish]).slice(0, MAX_OBJ) }; applyEnv(); syncScene(); renderStyles(); rebuildAll(); commit(); }
+else { applyStyleSettings('irid'); S.objects = [newObj({ shape: 'blob', finish: 'irid', amount: .6, size: 1.7, pos: [0, 0, 0], rot: [0, 0, 0], phase: 0 })]; sel = null; rebuildAll(); commit(); }
+playUI();
 $('loading').remove();
 requestAnimationFrame(tick);
 setTimeout(makeThumbs, 400);
