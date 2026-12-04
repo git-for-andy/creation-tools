@@ -544,7 +544,7 @@ const TEMPLATES = {
   'Fluffy party': { style: 'fluffy', objs: [T('blob', 'fur', 1.0, [-1.8, 1.1, 0], { color: '#ffb21a', amount: .6, anim: 'float' }), T('donut', 'fur', .9, [2.0, -1.2, 0], { color: '#7ee03a', rot: [50, 0, 0], anim: 'spin', axis: 'z' }), T('flower', 'fur', .95, [2.1, 1.1, 0], { color: '#ff9a1a', rot: [70, 0, 0], anim: 'spin', axis: 'z' }), T('cross', 'fur', .6, [-.3, 1.8, 0], { color: '#ff3d3d', thick: .8, rot: [10, 20, 30], anim: 'wobble' }), T('sphere', 'fur', .6, [.1, -.1, .4], { color: '#5a2bff', anim: 'pulse' }), T('cage', 'fur', .95, [-2.1, -1.2, 0], { color: '#a23bff', amount: .25, thick: .6, anim: 'tumble' }), T('ring', 'fur', .75, [.6, 1.4, -.5], { color: '#ff6ad5', thick: .5, rot: [-30, 40, 0], anim: 'float' }), T('jack', 'fur', .55, [-.4, -1.6, .3], { color: '#3fd8d0', anim: 'tumble' })] },
 };
 
-const DEF_SCENE = () => ({ style: 'irid', fmt: '1080x1080', loop: 16, rate: 1, orbit: 0, exposure: STYLES.irid.exposure, grain: STYLES.irid.grain, vig: STYLES.irid.vig, sparkles: false, envI: 1, envRot: 0, key: 0, keyEl: 45, shadows: false, glow: 0, glowThr: .85, glowR: .4, gsize: 1, gcol: false, floor: 'none', floorOp: .45, floorY: -1.9, bgMode: 'style', bg1: '#d9c83a', bg2: '#3f6ed8', bg3: '#8fd0f5', objects: [] });
+const DEF_SCENE = () => ({ style: 'irid', fmt: '1080x1080', loop: 16, rate: 1, fill: .9, autofit: true, orbit: 0, exposure: STYLES.irid.exposure, grain: STYLES.irid.grain, vig: STYLES.irid.vig, sparkles: false, envI: 1, envRot: 0, key: 0, keyEl: 45, shadows: false, glow: 0, glowThr: .85, glowR: .4, gsize: 1, gcol: false, floor: 'none', floorOp: .45, floorY: -1.9, bgMode: 'style', bg1: '#d9c83a', bg2: '#3f6ed8', bg3: '#8fd0f5', objects: [] });
 const STYLE_KEYS = ['grain', 'vig', 'sparkles', 'exposure', 'envI', 'envRot', 'key', 'keyEl', 'shadows', 'glow', 'glowThr', 'glowR', 'gsize', 'gcol', 'floor', 'floorOp', 'floorY'];
 let S = DEF_SCENE(), sel = null;
 const MAX_OBJ = 3;
@@ -576,8 +576,8 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = 
 const scene = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer);
 const camera = new THREE.PerspectiveCamera(30, 1, .1, 100); camera.position.set(0, 0, 11);
 const rcam = camera.clone();
-const controls = new OrbitControls(camera, canvas); controls.enableDamping = true; controls.minDistance = 4; controls.maxDistance = 30;
-const gizmo = new TransformControls(camera, canvas); gizmo.setSize(.8); scene.add(gizmo.getHelper());
+const controls = new OrbitControls(camera, canvas); controls.enableDamping = true; controls.minDistance = .6; controls.maxDistance = 40;
+const gizmo = new TransformControls(camera, canvas); gizmo.setSize(.55); scene.add(gizmo.getHelper());
 gizmo.addEventListener('dragging-changed', e => { controls.enabled = !e.value; if (!e.value) commit(); });
 gizmo.addEventListener('objectChange', () => {
   const o = S.objects.find(x => x.id === sel); const v = vis.get(sel); if (!o || !v) return;
@@ -676,6 +676,7 @@ function applyEnv() {
 /* =================== animation =================== */
 let playing = true, t = 0, last = performance.now(), rec = null, recT0 = 0, recRate = 1;
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) { playing = false; }
+const _qb = new THREE.Quaternion(), _qs = new THREE.Quaternion(), _eu = new THREE.Euler();
 function animate(tt) {
   const L = S.loop;
   for (const o of S.objects) {
@@ -683,7 +684,8 @@ function animate(tt) {
     a.position.set(0, 0, 0); a.rotation.set(0, 0, 0); a.scale.setScalar(1);
     const spinAng = TAU * n * tt / L + o.phase * TAU;
     switch (o.anim) {
-      case 'turn': a.rotation.set(.22, -1 + TAU * n * tt / L, 0); break; // steady tilted spin, as on hoffmandesign
+      case 'turn': { // steady spin about the upright axis, slightly tilted, as on hoffmandesign; the object's own pose rides along
+        _qb.setFromEuler(v.root.rotation); _qs.setFromEuler(_eu.set(.22, -1 + TAU * n * tt / L, 0)); a.quaternion.copy(_qb).invert().multiply(_qs).multiply(_qb); break; }
       case 'spin': a.rotation[o.axis] = spinAng; break;
       case 'float': a.position.y = .22 * Math.sin(ph); a.rotation.y = .25 * Math.sin(ph + 1); a.rotation.z = .08 * Math.sin(ph * 2); break;
       case 'spinfloat': a.rotation[o.axis] = spinAng; a.position.y = .2 * Math.sin(ph); break;
@@ -722,6 +724,35 @@ function updateSparkles(tt) {
   for (let i = k; i < sprites.length; i++) sprites[i].visible = false;
 }
 
+/* =================== framing: fit the camera to the objects' spin =================== */
+// every shape is normalised to a unit bounding sphere, so a sphere of radius size encloses it at any rotation
+const ANIM_REACH = { float: .24, spinfloat: .22, orbit: .75, bounce: .4, pulse: .13 };
+function sceneSphere() {
+  const sp = S.objects.map(o => { const r = o.size * (1 + (ANIM_REACH[o.anim] || 0) + (o.finish === 'fur' ? .2 : 0)); return [new V3(...o.pos), r]; });
+  if (!sp.length) return { c: new V3(), r: 1.5 };
+  const lo = new V3(1e9, 1e9, 1e9), hi = new V3(-1e9, -1e9, -1e9);
+  for (const [p, r] of sp) { lo.min(p.clone().subScalar(r)); hi.max(p.clone().addScalar(r)); }
+  const c = lo.add(hi).multiplyScalar(.5); let r = 0; for (const [p, q] of sp) r = Math.max(r, p.distanceTo(c) + q);
+  return { c, r };
+}
+let fitKey = '', fitGoal = null;
+function fitDistance(r) { const [fw, fh] = fmtSize(), vf = camera.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * fw / fh); return r / Math.sin(Math.min(vf, hf)) / (S.fill || .9); }
+function refit(force, front) {
+  const { c, r } = sceneSphere(), key = [c.toArray().map(v => v.toFixed(2)), r.toFixed(2), S.fill, S.fmt].join();
+  if (!force && (key === fitKey || !S.autofit)) return; fitKey = key;
+  fitGoal = { c, d: fitDistance(r), dir: front ? new V3(0, 0, 1) : null };
+}
+controls.addEventListener('start', () => { fitGoal = null; });
+function stepFit(dt) {
+  if (!gizmo.dragging) refit(false);
+  if (!fitGoal) return;
+  const k = 1 - Math.exp(-dt * 7), dir = camera.position.clone().sub(controls.target).normalize();
+  if (fitGoal.dir) dir.lerp(fitGoal.dir, k).normalize();
+  const d = camera.position.distanceTo(controls.target); controls.target.lerp(fitGoal.c, k);
+  camera.position.copy(controls.target).addScaledVector(dir, d + (fitGoal.d - d) * k);
+  if (Math.abs(d - fitGoal.d) < .005 && controls.target.distanceTo(fitGoal.c) < .005 && (!fitGoal.dir || dir.distanceTo(fitGoal.dir) < .002)) fitGoal = null;
+}
+
 /* =================== render loop + sizing =================== */
 let W = 1080, H = 1080, quality = .75, override = null;
 function fmtSize() { const [w, h] = S.fmt.split('x').map(Number); return [w, h]; }
@@ -754,7 +785,7 @@ function draw(tt, { transparent = false } = {}) {
 function tick(now) {
   const dt = Math.min(.1, (now - last) / 1000); last = now;
   if (rec) t = (now - recT0) / 1000 * recRate; else if (playing) t += dt * (S.rate || 1);
-  controls.update(); sizeRenderer(); draw(t); requestAnimationFrame(tick);
+  stepFit(dt); controls.update(); sizeRenderer(); draw(t); requestAnimationFrame(tick);
 }
 
 /* =================== picking =================== */
@@ -854,17 +885,17 @@ $('ed').addEventListener('input', e => {
 });
 
 /* =================== scene controls =================== */
-const sceneKeys = ['loop', 'orbit', 'exposure', 'grain', 'gsize', 'gcol', 'vig', 'sparkles', 'envI', 'envRot', 'key', 'keyEl', 'shadows', 'glow', 'glowThr', 'glowR', 'floor', 'floorOp', 'floorY', 'bgMode', 'bg1', 'bg2', 'bg3', 'fmt'];
+const sceneKeys = ['loop', 'orbit', 'exposure', 'grain', 'gsize', 'gcol', 'vig', 'sparkles', 'envI', 'envRot', 'key', 'keyEl', 'shadows', 'glow', 'glowThr', 'glowR', 'floor', 'floorOp', 'floorY', 'bgMode', 'bg1', 'bg2', 'bg3', 'fmt', 'fill', 'autofit'];
 const BG_LABELS = { solid: ['Colour'], linear: ['Top', 'Middle', 'Bottom'], radial: ['Centre', 'Edge'], glow: ['Base', 'Glow'] };
 function syncScene() {
-  for (const k of sceneKeys) { const el = $(k); if (el.type === 'checkbox') el.checked = !!S[k]; else el.value = S[k]; const out = el.parentElement.querySelector('output'); if (out) out.textContent = k === 'loop' ? S[k] + ' s' : k === 'orbit' ? (S[k] ? S[k] + ' turn' + (S[k] > 1 ? 's' : '') : 'Off') : k === 'envRot' || k === 'keyEl' ? Math.round(S[k]) + '°' : k === 'gsize' ? (+S[k]).toFixed(1) + ' px' : (+S[k]).toFixed(2); }
+  for (const k of sceneKeys) { const el = $(k); if (el.type === 'checkbox') el.checked = !!S[k]; else el.value = S[k]; const out = el.parentElement.querySelector('output'); if (out) out.textContent = k === 'loop' ? S[k] + ' s' : k === 'orbit' ? (S[k] ? S[k] + ' turn' + (S[k] > 1 ? 's' : '') : 'Off') : k === 'envRot' || k === 'keyEl' ? Math.round(S[k]) + '°' : k === 'gsize' ? (+S[k]).toFixed(1) + ' px' : k === 'fill' ? Math.round(S[k] * 100) + '%' : (+S[k]).toFixed(2); }
   const lab = BG_LABELS[S.bgMode] || []; ['bg1', 'bg2', 'bg3'].forEach((k, i) => { $(k + 'Row').hidden = !lab[i]; if (lab[i]) $(k + 'Row').querySelector('label').textContent = lab[i]; });
   $('bgPresets').querySelectorAll('button').forEach((b, i) => { const p = BG_PRESETS[i], on = S.bgMode === p[1] && S.bg1 === p[2] && (!p[3] || S.bg2 === p[3]) && (!p[4] || S.bg3 === p[4]); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
 for (const k of sceneKeys) $(k).addEventListener('input', e => {
   const el = e.target; S[k] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value;
   if (k === 'bgMode' && S.bgMode !== 'style') { const sb = STYLES[S.style].bg; if (sb[0] !== 'irid') { S.bg1 = sb[1]; S.bg2 = sb[2] || sb[1]; S.bg3 = sb[3] || sb[2] || sb[1]; } }
-  syncScene(); if (k.startsWith('bg')) applyEnv(); commitSoon();
+  syncScene(); if (k.startsWith('bg')) applyEnv(); if (k === 'fill' || (k === 'autofit' && S.autofit)) refit(true); commitSoon();
 });
 $('bgPresets').innerHTML = BG_PRESETS.map((p, i) => `<button data-i="${i}" title="${esc(p[0])}" aria-label="${esc(p[0])} background"><i style="background:${bgCss(p)}"></i>${esc(p[0])}</button>`).join('');
 $('bgPresets').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const p = BG_PRESETS[+b.dataset.i]; S.bgMode = p[1]; S.bg1 = p[2]; S.bg2 = p[3] || p[2]; S.bg3 = p[4] || p[3] || p[2]; applyEnv(); syncScene(); commit(); });
@@ -872,6 +903,7 @@ $('styleLight').onclick = () => { const st = STYLES[S.style]; for (const k of ST
 $('quality').addEventListener('input', e => { quality = +e.target.value; });
 $('gizmo').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; gizmo.setMode(b.dataset.m); for (const x of $('gizmo').children) x.classList.toggle('on', x === b); });
 function playUI() { $('play').textContent = playing ? 'Pause' : 'Play'; $('play').setAttribute('aria-pressed', !playing); $('rate').querySelectorAll('button').forEach(b => { const on = +b.dataset.r === (S.rate || 1); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+$('recentre').onclick = () => refit(true, true);
 $('play').onclick = () => { playing = !playing; playUI(); };
 $('rate').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; S.rate = +b.dataset.r; if (!playing) playing = true; playUI(); commit(); });
 
