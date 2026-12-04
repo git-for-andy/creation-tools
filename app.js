@@ -322,7 +322,7 @@ const FIN = {
   glass: { name: 'Dispersion glass', color: '#ffffff', fxLabel: 'Dispersion' },
   irid: { name: 'Iridescent', color: '#ffffff', fxLabel: 'Colour bands' },
   lavender: { name: 'Lavender chrome', color: '#ffffff', fxLabel: 'Colour bands' },
-  satin: { name: 'Satin chrome', color: '#b9c7f0', fxLabel: 'Roughness' },
+  satin: { name: 'Satin chrome', color: '#c6cde4', fxLabel: 'Roughness' },
   pearl: { name: 'Blue gradient pearl', color: '#ffffff', fxLabel: 'Colour bands' },
   gold: { name: 'Liquid gold', color: '#f0c060', fxLabel: 'Roughness' },
   speckle: { name: 'Speckled stone', color: '#efe6e4', fxLabel: 'Speckles' },
@@ -337,29 +337,29 @@ const FIN = {
 const FUR_COLS = ['#ff6a1f', '#2f5bff', '#ff6ad5', '#7ee03a', '#ffc21a', '#3fd8d0', '#a23bff', '#ff3d3d'];
 // gradient stops (cyclic) sampled from the reference packs
 const PAL = {
-  irid: ['#ff2bd6', '#ff7a2a', '#ffe14a', '#3dffa0', '#22d6ff', '#3a4bff', '#a23bff', '#ff2bd6'],
-  lavender: ['#3a43d6', '#6b5cf2', '#b98cff', '#ffb6d6', '#f4be7c', '#c79aff', '#6b5cf2', '#3a43d6'],
+  irid: ['#3a4bff', '#a23bff', '#ff2bd6', '#ff7a2a', '#ffe14a', '#3dffa0', '#22d6ff', '#3a4bff'],
+  lavender: ['#3236b8', '#5a86ff', '#a8c4ff', '#ffb8dc', '#f6b070', '#c07ae8', '#5a4ce0', '#3236b8'],
   pearl: ['#2448ff', '#3f63ff', '#5aa8ff', '#8cf0b4', '#f2e889', '#ff9fd6', '#5a6cff', '#2448ff'],
 };
 const PALCFG = {
-  irid: { metalness: .7, roughness: .17, iridescence: .45, scale: 1.15, coat: .8, warp: .5, y: .3, emi: .32 },
-  lavender: { metalness: .8, roughness: .2, iridescence: .1, scale: 1.0, coat: .7, warp: .22, y: -.45, emi: .26 },
-  pearl: { metalness: .55, roughness: .3, iridescence: .25, scale: .9, coat: .4, warp: .1, y: .1, emi: .12 },
+  irid: { metalness: .7, roughness: .17, iridescence: .45, scale: 1.15, coat: .8, warp: .5, y: .3, emi: .32, r: 1.1 },
+  lavender: { metalness: 1, roughness: .12, iridescence: .1, scale: 1.1, coat: 1, warp: .35, y: -.6, emi: .2, r: .9 },
+  pearl: { metalness: .75, roughness: .16, iridescence: .2, scale: .9, coat: .9, warp: .25, y: .45, emi: .14, r: .7 },
 };
 const GLSL_NOISE = `float hh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
 function palMat(kind, color, fx) {
   const P = PAL[kind], c = PALCFG[kind];
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: c.metalness, roughness: c.roughness, iridescence: c.iridescence, iridescenceIOR: 1.5, iridescenceThicknessRange: [200, 700], clearcoat: c.coat, clearcoatRoughness: .06 });
-  const u = { uG: { value: P.map(h => new THREE.Color(h)) }, uShift: { value: 0 }, uScale: { value: c.scale * (.4 + fx * 1.2) }, uWarp: { value: c.warp * (.5 + fx) }, uY: { value: c.y }, uEmi: { value: c.emi }, uTint: { value: new THREE.Color(color) } };
+  const u = { uG: { value: P.map(h => new THREE.Color(h)) }, uShift: { value: 0 }, uScale: { value: c.scale * (.4 + fx * 1.2) }, uWarp: { value: c.warp * (.5 + fx) }, uY: { value: c.y }, uEmi: { value: c.emi }, uR: { value: c.r || 0 }, uTint: { value: new THREE.Color(color) } };
   m.userData.u = u;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj=position;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;uniform vec3 uG[8];uniform vec3 uTint;uniform float uShift,uScale,uWarp,uY,uEmi;\n' + GLSL_NOISE + '\nvec3 grad(float t){t=fract(t)*7.;int i=int(t);float f=smoothstep(0.,1.,fract(t));return mix(uG[i],uG[i+1],f);}')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n{vec3 nn=normalize(vNormal);vec3 vv=normalize(vViewPosition);float f=1.-max(dot(nn,vv),0.);float w=vn(vObj*1.6+3.)+.5*vn(vObj*3.7+9.);float t=f*uScale+nn.y*uY+nn.x*.12+w*uWarp+uShift;diffuseColor.rgb=grad(t)*uTint;}').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*uEmi;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;uniform vec3 uG[8];uniform vec3 uTint;uniform float uShift,uScale,uWarp,uY,uEmi,uR;\n' + GLSL_NOISE + '\nvec3 grad(float t){t=fract(t)*7.;int i=int(t);float f=smoothstep(0.,1.,fract(t));return mix(uG[i],uG[i+1],f);}')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n{vec3 nn=normalize(vNormal);vec3 vv=normalize(vViewPosition);float f=1.-max(dot(nn,vv),0.);float w=vn(vObj*1.6+3.)+.5*vn(vObj*3.7+9.);vec3 rr=reflect(-vv,nn);float t=f*uScale+nn.y*uY+nn.x*.12+w*uWarp+uShift+dot(rr,vec3(.35,.8,.25))*uR;diffuseColor.rgb=grad(t)*uTint;}').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*uEmi;');
   };
-  m.customProgramCacheKey = () => 'palmetal3'; return m;
+  m.customProgramCacheKey = () => 'palmetal4'; return m;
 }
 function speckleMat(color, fx) {
   const m = new THREE.MeshStandardMaterial({ color, roughness: .9, metalness: 0 }), u = { uDen: { value: 10 + fx * 24 } };
@@ -367,22 +367,22 @@ function speckleMat(color, fx) {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj=position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;uniform float uDen;\n' + GLSL_NOISE + '\nfloat dots(vec3 p,float th){vec3 i=floor(p),f=fract(p);float s=hh(i+5.7);if(s>th)return 0.;vec3 o=vec3(hh(i),hh(i+11.3),hh(i+27.1))*.6+.2;float r=.08+.3*s/th;return 1.-smoothstep(r*.75,r,length(f-o));}')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n{vec3 p=vObj*uDen;float big=dots(p*.55,.38);float fine=max(dots(p*1.7,.6),dots(p*3.1+4.,.65));float wh=dots(p*1.25+7.,.22);float mott=.86+.28*vn(vObj*2.4+1.);vec3 c=diffuseColor.rgb*mott;c=mix(c,vec3(.03,.03,.08),big*.92);c=mix(c,c*.25+vec3(.02,.02,.06),fine*.8);c=mix(c,vec3(1.),wh*.7);diffuseColor.rgb=c;}');
+      .replace('#include <color_fragment>', '#include <color_fragment>\n{vec3 p=vObj*uDen;float big=dots(p*.55,.3);float fine=max(max(dots(p*1.7,.75),dots(p*3.1+4.,.8)),dots(p*5.3+9.,.85));float wh=dots(p*1.25+7.,.22);float mott=.86+.28*vn(vObj*2.4+1.);vec3 c=diffuseColor.rgb*mott;c=mix(c,vec3(.03,.03,.08),big*.92);c=mix(c,c*.25+vec3(.02,.02,.06),fine*.8);c=mix(c,vec3(1.),wh*.7);diffuseColor.rgb=c;}');
   };
   m.customProgramCacheKey = () => 'speckle2'; return m;
 }
 function furMat(color, fx) {
   return new THREE.ShaderMaterial({
-    uniforms: { uCol: { value: new V3() }, uRim: { value: new V3() }, uLen: { value: .07 + fx * .26 }, uN: { value: FUR_N }, uDen: { value: 70 } },
+    uniforms: { uCol: { value: new V3() }, uRim: { value: new V3() }, uLen: { value: .05 + fx * .13 }, uN: { value: FUR_N }, uDen: { value: 190 } },
     vertexShader: `attribute float aLayer;uniform float uLen,uN;varying vec3 vBase,vN,vNo;varying float vH;
       void main(){float h=aLayer/uN;vec3 nrm=normalize(normal);vec3 d=vec3(sin(position.y*6.1+position.z*2.3),sin(position.z*5.3+position.x*3.1),sin(position.x*6.7+position.y*1.7));d-=dot(d,nrm)*nrm;
         vec3 p=position+nrm*uLen*h+d*uLen*.55*h*h;p.y-=uLen*.35*h*h;vBase=position;vNo=nrm;vH=h;vN=normalize(normalMatrix*nrm);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
     fragmentShader: `uniform vec3 uCol,uRim;uniform float uDen;varying vec3 vBase,vN,vNo;varying float vH;
       float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
       void main(){vec3 q=vBase*uDen;vec3 c=floor(q);vec3 jt=vec3(h3(c+3.1),h3(c+7.7),h3(c+1.3))-.5;vec3 f=fract(q)-.5-jt*.5;vec3 no=normalize(vNo);f-=dot(f,no)*no;float r=h3(c);
-        float len=r*.55+.45;if(vH>.001){float thick=1.-vH/len;if(thick<=0.||length(f)>thick*.5+.04)discard;}
-        vec3 n=normalize(vN);vec3 L=normalize(vec3(.4,.8,.55));float dif=dot(n,L)*.45+.62;float ao=mix(.42,1.,pow(vH,.6));
-        float rim=pow(1.-abs(n.z),2.5);vec3 base=mix(uCol*uCol*1.15,uCol,smoothstep(0.,.5,vH));base=mix(base,uRim,smoothstep(.55,1.,vH)*.45);
+        float len=r*.35+.65;if(vH>.001){float thick=1.-vH/len;if(thick<=0.||length(f)>thick*.55+.06)discard;}
+        vec3 n=normalize(vN);vec3 L=normalize(vec3(.4,.8,.55));float dif=dot(n,L)*.45+.62;float ao=mix(.32,1.08,pow(vH,.55));
+        float rim=pow(1.-abs(n.z),2.5);vec3 base=mix(uCol*uCol*1.15,uCol,smoothstep(0.,.5,vH));base=mix(base,uRim,smoothstep(.45,1.,vH)*.6);
         vec3 col=base*dif*ao*(.88+.24*r)+uRim*rim*vH*.55;gl_FragColor=vec4(min(col,vec3(1.)),1.);}`,
   });
 }
@@ -410,25 +410,25 @@ function glassMat(color, fx, o = {}) {
   m.customProgramCacheKey = () => 'glassd2'; return m;
 }
 function resinMat(color, fx) {
-  const c = new THREE.Color(color), m = new THREE.MeshPhysicalMaterial({ color: c, metalness: 0, roughness: .4, transmission: 1, thickness: 1.1, ior: 1.42, clearcoat: .25, clearcoatRoughness: .5, specularIntensity: .6, envMapIntensity: 1.1 }), u = { uFade: { value: fx } };
+  const c = new THREE.Color(color), m = new THREE.MeshPhysicalMaterial({ color: c, metalness: 0, roughness: .34, transmission: 1, thickness: 1.4, ior: 1.42, attenuationColor: c, attenuationDistance: .6, clearcoat: .3, clearcoatRoughness: .45, specularIntensity: .6, envMapIntensity: 1.1 }), u = { uFade: { value: fx } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj=position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;uniform float uFade;')
       .replace('#include <color_fragment>', '#include <color_fragment>\n{float k=mix(1.,smoothstep(-.55,.35,vObj.y),uFade);diffuseColor.rgb=mix(vec3(.96),diffuseColor.rgb,k);}')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float e=1.-max(dot(normalize(vNormal),normalize(vViewPosition)),0.);float k=mix(1.,smoothstep(-.55,.35,vObj.y),uFade);totalEmissiveRadiance+=diffuseColor.rgb*k*(.03+.14*pow(e,2.));}');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float e=1.-max(dot(normalize(vNormal),normalize(vViewPosition)),0.);float k=mix(1.,smoothstep(-.55,.35,vObj.y),uFade);totalEmissiveRadiance+=diffuseColor.rgb*k*(.1+.12*pow(e,2.))+mix(diffuseColor.rgb,vec3(1.),.6)*.2*pow(e,1.4);}');
   };
-  m.customProgramCacheKey = () => 'resin'; return m;
+  m.customProgramCacheKey = () => 'resin2'; return m;
 }
 const GLSL_FBM = `float fbm(vec3 p){return vn(p)*.5+vn(p*2.03+7.)*.27+vn(p*4.1+3.)*.15+vn(p*8.3+1.)*.08;}`;
 function stoneMat(color, fx) {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: .96, metalness: 0 }), u = { uF: { value: 3.2 }, uDisp: { value: .015 + fx * .05 }, uBump: { value: .015 + fx * .05 } };
+  const m = new THREE.MeshStandardMaterial({ color, roughness: .96, metalness: 0 }), u = { uF: { value: 2.1 }, uDisp: { value: .02 + fx * .06 }, uBump: { value: .07 + fx * .16 } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;uniform float uF,uDisp;\n' + GLSL_NOISE + GLSL_FBM).replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj=position;transformed+=normalize(position+vec3(1e-5))*(fbm(position*uF)-.5)*uDisp*2.;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;uniform float uF,uBump;\n' + GLSL_NOISE + GLSL_FBM)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n{float c=fbm(vObj*uF*.8+5.);float cav=fbm(vObj*uF*2.2);diffuseColor.rgb*=(.72+.5*c)*mix(.32,1.,smoothstep(.3,.62,cav));}')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{float hb=fbm(vObj*uF*2.2)*.75+vn(vObj*uF*10.)*.25;vec3 dpx=dFdx(-vViewPosition),dpy=dFdy(-vViewPosition);float dhx=dFdx(hb)*uBump,dhy=dFdy(hb)*uBump;vec3 r1=cross(dpy,normal),r2=cross(normal,dpx);float det=dot(dpx,r1);vec3 gv=sign(det)*(dhx*r1+dhy*r2);normal=normalize(abs(det)*normal-gv);}');
+      .replace('#include <color_fragment>', '#include <color_fragment>\n{float c=fbm(vObj*uF*.8+5.);float cav=fbm(vObj*uF*2.2)*.7+vn(vObj*uF*9.)*.3;diffuseColor.rgb*=(.9+.18*c)*mix(.4,1.08,smoothstep(.28,.6,cav));}')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{float hb=fbm(vObj*uF*2.2)*.6+vn(vObj*uF*9.)*.25+vn(vObj*uF*26.)*.06+vn(vObj*uF*60.)*.03;hb=hb-.35*smoothstep(.62,.45,hb);vec3 dpx=dFdx(-vViewPosition),dpy=dFdy(-vViewPosition);float dhx=dFdx(hb)*uBump,dhy=dFdy(hb)*uBump;vec3 r1=cross(dpy,normal),r2=cross(normal,dpx);float det=dot(dpx,r1);vec3 gv=sign(det)*(dhx*r1+dhy*r2);normal=normalize(abs(det)*normal-gv);}');
   };
   m.customProgramCacheKey = () => 'stone'; return m;
 }
@@ -443,9 +443,9 @@ function neonMat(color, fx) {
 }
 function makeMaterial(fin, color, fx) {
   switch (fin) {
-    case 'glass': return glassMat(color, fx);
+    case 'glass': return glassMat(color, fx, { disp: .004 + fx * .03, dispersion: 1 + fx * 4, gain: 1.3 });
     case 'irid': case 'lavender': case 'pearl': return palMat(fin, color, fx);
-    case 'satin': return new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness: .12 + fx * .4, clearcoat: .2, clearcoatRoughness: .3 });
+    case 'satin': return new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness: .1 + fx * .3, clearcoat: .5, clearcoatRoughness: .2 });
     case 'gold': return new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness: .05 + fx * .35, clearcoat: .5, clearcoatRoughness: .1 });
     case 'speckle': return speckleMat(color, fx);
     case 'fur': { const m = furMat(color, fx); setFurColor(m, color); return m; }
@@ -496,12 +496,12 @@ function envScene(key) {
   const rainbow = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 8; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 512, 0); ['#ff2030', '#ff8a10', '#ffe820', '#30ff60', '#20d0ff', '#3040ff', '#b030ff'].forEach((col, i, a) => gr.addColorStop(i / (a.length - 1), col)); g.fillStyle = gr; g.fillRect(0, 0, 512, 8); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const addR = (w, h, pos, k, rz = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: rainbow, color: new THREE.Color(1, 1, 1).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(...pos); m.lookAt(0, 0, 0); m.rotateZ(rz); s.add(m); };
   const dot = (pos, col, k, r = .25) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k) })); m.position.set(...pos); s.add(m); };
-  if (key === 'glass') { s.background = new THREE.Color('#1a1a1c'); add(.35, 10, [-5, 0, 3], '#fff', 10); add(.35, 10, [5, 1, -1], '#fff', 8); add(10, .3, [0, 6, 1], '#fff', 8); add(.3, 9, [-2, 0, -6], '#fff', 9); add(.3, 9, [2.5, 0, -6], '#fff', 6); add(9, .3, [0, -2, -6], '#fff', 6); add(.4, 8, [0, 0, 6], '#fff', 5); add(8, .3, [0, -6, 2], '#fff', 5); add(6, 6, [0, -6, -1], '#55565c', 1); add(.6, 5, [3, -1, 5], '#ff3355', 5); add(.6, 5, [-3, 2, -5], '#33aaff', 5); add(.6, 4, [-4, -3, 2], '#ffdd33', 4); add(.6, 4, [4, 3, -3], '#55ff88', 3); }
+  if (key === 'glass') { s.background = new THREE.Color('#2e2e32'); add(.35, 10, [-5, 0, 3], '#fff', 10); add(.35, 10, [5, 1, -1], '#fff', 8); add(10, .3, [0, 6, 1], '#fff', 8); add(.3, 9, [-2, 0, -6], '#fff', 9); add(.3, 9, [2.5, 0, -6], '#fff', 6); add(9, .3, [0, -2, -6], '#fff', 6); add(.4, 8, [0, 0, 6], '#fff', 5); add(8, .3, [0, -6, 2], '#fff', 5); add(6, 6, [0, -6, -1], '#55565c', 1); add(.6, 5, [3, -1, 5], '#ff3355', .25); add(.6, 5, [-3, 2, -5], '#33aaff', .25); add(.6, 4, [-4, -3, 2], '#ffdd33', .2); add(.6, 4, [4, 3, -3], '#55ff88', .2); add(14, 6, [0, 2, -8], '#6a6a70', 1.6); add(6, 10, [-8, 0, 0], '#7a7a80', 1.4); add(6, 10, [8, 0, 0], '#4c4c52', 1.3); add(10, 4, [0, -5, -6], '#9a9aa0', 1.2); }
   else if (key === 'irid') { s.background = new THREE.Color('#140b2c'); add(6, 6, [-6, 0, 1], '#ff2bd6', 3); add(6, 6, [6, 0, 1], '#18e0ff', 3); add(8, 4, [0, 6, 0], '#ffe01a', 2.5); add(8, 4, [0, -6, 0], '#3a4bff', 2.5); add(1, 8, [2, 0, 6], '#ffffff', 7); add(6, 6, [0, 0, -7], '#7b3bff', 2); }
-  else if (key === 'lavender') { s.background = new THREE.Color('#7f74e0'); add(6, 6, [-6, 1, 2], '#ffc3a0', 3); add(9, 1, [0, 6, 2], '#ffffff', 9); add(6, 6, [6, 0, 0], '#c7b6ff', 2.2); add(8, 5, [0, -6, 0], '#4a4cff', 2.2); add(5, 5, [0, 0, -7], '#ff9ad8', 1.6); dot([2, 3, 5], '#fff', 40, .2); dot([-3, 2, 5], '#fff', 30, .15); dot([4, -1, 4], '#fff', 30, .15); }
-  else if (key === 'chrome') { s.background = new THREE.Color('#0b0c10'); add(10, 3, [0, 6, 2], '#ffffff', 4); add(3, 8, [-6, 0, 2], '#7d97ff', 2); add(3, 8, [6, 0, 2], '#dfe6ff', 2.5); add(10, 10, [0, -6, 0], '#08090c', 1); add(1, 6, [1, 1, 6], '#ffffff', 5); }
+  else if (key === 'lavender') { s.background = new THREE.Color('#5a50b8'); add(14, 6, [0, -7, 0], '#14104a', 1); add(4, 10, [-7, -1, -3], '#1c1660', 1); add(6, 4, [2, 4, 6], '#ffffff', 2.2); add(6, 6, [-6, 1, 2], '#ffc3a0', 3); add(9, 1, [0, 6, 2], '#ffffff', 9); add(6, 6, [6, 0, 0], '#c7b6ff', 2.2); add(8, 5, [0, -6, 0], '#4a4cff', 2.2); add(5, 5, [0, 0, -7], '#ff9ad8', 1.6); dot([2, 3, 5], '#fff', 40, .2); dot([-3, 2, 5], '#fff', 30, .15); dot([4, -1, 4], '#fff', 30, .15); }
+  else if (key === 'chrome') { s.background = new THREE.Color('#1c2236'); add(12, 5, [0, 6, 2], '#ffffff', 3); add(5, 9, [-6, 0, 2], '#8aa2e8', 1.8); add(5, 9, [6, 0, 2], '#e4eaff', 2.2); add(12, 12, [0, -6, 0], '#1a2040', 1); add(2, 7, [1, 1, 6], '#ffffff', 3.5); add(10, 8, [0, 0, -7], '#4a5a9a', 1.2); add(8, 5, [-2, 3, 6], '#c8d4ff', 1.4); }
   else if (key === 'rock') { s.background = new THREE.Color('#1e1e1e'); add(12, 12, [0, 7, 1], '#ffffff', 1.4); add(8, 8, [-6, 2, 5], '#ffffff', 1); add(8, 8, [6, -2, 3], '#ffffff', .35); }
-  else if (key === 'thorns') { s.background = new THREE.Color('#1d3a8a'); add(16, 8, [0, 7, 0], '#1b2470', 1.5); add(16, 8, [0, -7, 0], '#9fdcff', 2.2); add(.5, 7, [-5, 2, 4], '#fff', 6); add(6, .4, [3, 5, 3], '#fff', 5); add(3, 3, [4, -2, 4], '#ff4fc0', 4); add(3, 3, [-5, -3, -2], '#ff4fc0', 3.5); add(8, 6, [0, 0, -7], '#3f6ed8', 2); add(2, 6, [6, 0, -1], '#bfe6ff', 4); dot([2, 3, 6], '#fff', 60, .2); }
+  else if (key === 'thorns') { s.background = new THREE.Color('#1d3a8a'); add(4, 6, [-4, 3, 5], '#e6e2ff', 1.5); add(5, 8, [6, 2, 2], '#cfe0ff', 1.3); add(4, 5, [-6, -2, 1], '#b8c8ff', 1.1); add(1.6, 1.6, [2, -3, 6], '#ff6ad0', 2.2); add(6, 4, [0, 5, -5], '#dcd8ff', 1.1); add(16, 8, [0, 7, 0], '#1b2470', 1.5); add(16, 8, [0, -7, 0], '#9fdcff', 2.2); add(.5, 7, [-5, 2, 4], '#fff', 6); add(6, .4, [3, 5, 3], '#fff', 5); add(3, 3, [4, -2, 4], '#ff4fc0', 4); add(3, 3, [-5, -3, -2], '#ff4fc0', 3.5); add(8, 6, [0, 0, -7], '#3f6ed8', 2); add(2, 6, [6, 0, -1], '#bfe6ff', 4); dot([2, 3, 6], '#fff', 60, .2); }
   else if (key === 'flames') { s.background = new THREE.Color('#6fbcf2'); for (const [x, z] of [[0, -8], [0, 8], [-8, 0], [8, 0]]) { add(16, 7, [x, 5, z], '#2f9cf2', 1.5); add(16, .3, [x, 1.5, z], '#ffffff', 7); add(16, .9, [x, .95, z], '#2a0d03', .6); add(16, 9, [x, -4, z], '#d0601c', 1.2); add(16, 1.4, [x, -7, z], '#3a1405', .8); } add(16, 16, [0, 8, 0], '#bfe4ff', 1.6); add(16, 16, [0, -8, 0], '#3a1606', 1); dot([3, 4, 5], '#fff', 80, .25); }
   else if (key === 'slime') {
     // painted sky: near-black violet in front, soft lilac-white light up high, teal pooled below the horizon
