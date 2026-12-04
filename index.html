@@ -50,6 +50,7 @@ body.nopanel aside#panel{transform:translateX(110%);opacity:0;pointer-events:non
 .pbar #recentre{min-height:36px;margin-left:auto}
 .fillrow{margin-top:-4px}
 .fillrow input[type=range]{width:100%;min-height:36px}
+.resn{color:var(--mute);margin:-4px 0 0 26px!important;font-size:11px}
 .fitchk{flex-basis:100%;margin:0;font-size:12px}
 .pbar .pl{color:var(--mute);font-size:12px;margin-left:auto}
 .pbar .seg button{white-space:nowrap;min-height:36px;padding:0 9px;color:var(--ink,inherit)}
@@ -158,6 +159,8 @@ body.nopanel #show{display:flex}
     <div class="pbar"><span class="pl0">Spin</span><div class="seg" id="spinDir" role="group" aria-label="Spin direction"><button data-v="-1" title="Spin to the left">↺ Left</button><button data-v="0">Off</button><button data-v="1" title="Spin to the right">↻ Right</button></div><span class="pl">Turns</span><div class="seg" id="turns" role="group" aria-label="Turns per loop"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
     <div class="pbar"><label for="tilt" class="pl0">Tilt</label><input type="range" id="tilt" min="-45" max="45" step="1"><output id="tiltOut"></output></div>
     <label class="chk fitchk"><input type="checkbox" id="autofit"> Keep objects framed as they change</label>
+    <label class="chk fitchk"><input type="checkbox" id="lofi"> Lo-fi blur (soft, low resolution look)</label>
+    <p class="fitchk resn" id="resNote"></p>
   </header>
   <p class="sub">Drag to orbit. Scroll or pinch to zoom. Click an object to select it.</p>
   <details open><summary>Style</summary>
@@ -208,7 +211,8 @@ body.nopanel #show{display:flex}
       <div class="row"><label for="orbit">Camera orbit</label><input type="range" id="orbit" min="0" max="3" step="1"><output></output></div>
       <div class="row full"><label for="fmt">Canvas</label><select id="fmt">
         <option value="1080x1080">Square 1080 × 1080</option><option value="1080x1350">Portrait 1080 × 1350</option>
-        <option value="1080x1920">Story 1080 × 1920</option><option value="1920x1080">Wide 1920 × 1080</option></select></div>
+        <option value="1080x1920">Story 1080 × 1920</option><option value="1920x1080">Wide 1920 × 1080</option>
+        <optgroup label="High resolution"><option value="2160x2160">Square 4K 2160 × 2160</option><option value="2160x2700">Portrait 4K 2160 × 2700</option><option value="2160x3840">Story 4K 2160 × 3840</option><option value="3840x2160">Wide 4K 3840 × 2160</option><option value="4096x4096">Square 4096 × 4096</option></optgroup></select></div>
       <div class="row full"><label for="quality">Preview</label><select id="quality">
         <option value="1">Sharp</option><option value="0.75" selected>Balanced</option><option value="0.5">Fast</option></select></div>
       <p class="note">Spin, float and orbit speeds are counted per loop, so every recording repeats without a jump.</p>

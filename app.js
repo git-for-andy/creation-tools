@@ -544,7 +544,7 @@ const TEMPLATES = {
   'Fluffy party': { style: 'fluffy', objs: [T('blob', 'fur', 1.0, [-1.8, 1.1, 0], { color: '#ffb21a', amount: .6, anim: 'float' }), T('donut', 'fur', .9, [2.0, -1.2, 0], { color: '#7ee03a', rot: [50, 0, 0], anim: 'spin', axis: 'z' }), T('flower', 'fur', .95, [2.1, 1.1, 0], { color: '#ff9a1a', rot: [70, 0, 0], anim: 'spin', axis: 'z' }), T('cross', 'fur', .6, [-.3, 1.8, 0], { color: '#ff3d3d', thick: .8, rot: [10, 20, 30], anim: 'wobble' }), T('sphere', 'fur', .6, [.1, -.1, .4], { color: '#5a2bff', anim: 'pulse' }), T('cage', 'fur', .95, [-2.1, -1.2, 0], { color: '#a23bff', amount: .25, thick: .6, anim: 'tumble' }), T('ring', 'fur', .75, [.6, 1.4, -.5], { color: '#ff6ad5', thick: .5, rot: [-30, 40, 0], anim: 'float' }), T('jack', 'fur', .55, [-.4, -1.6, .3], { color: '#3fd8d0', anim: 'tumble' })] },
 };
 
-const DEF_SCENE = () => ({ style: 'irid', fmt: '1080x1080', loop: 16, rate: 1, fill: .9, autofit: true, spinDir: 1, turns: 1, tilt: 13, orbit: 0, exposure: STYLES.irid.exposure, grain: STYLES.irid.grain, vig: STYLES.irid.vig, sparkles: false, envI: 1, envRot: 0, key: 0, keyEl: 45, shadows: false, glow: 0, glowThr: .85, glowR: .4, gsize: 1, gcol: false, floor: 'none', floorOp: .45, floorY: -1.9, bgMode: 'style', bg1: '#d9c83a', bg2: '#3f6ed8', bg3: '#8fd0f5', objects: [] });
+const DEF_SCENE = () => ({ style: 'irid', fmt: '1080x1080', loop: 16, rate: 1, fill: .9, autofit: true, lofi: false, spinDir: 1, turns: 1, tilt: 13, orbit: 0, exposure: STYLES.irid.exposure, grain: STYLES.irid.grain, vig: STYLES.irid.vig, sparkles: false, envI: 1, envRot: 0, key: 0, keyEl: 45, shadows: false, glow: 0, glowThr: .85, glowR: .4, gsize: 1, gcol: false, floor: 'none', floorOp: .45, floorY: -1.9, bgMode: 'style', bg1: '#d9c83a', bg2: '#3f6ed8', bg3: '#8fd0f5', objects: [] });
 const STYLE_KEYS = ['grain', 'vig', 'sparkles', 'exposure', 'envI', 'envRot', 'key', 'keyEl', 'shadows', 'glow', 'glowThr', 'glowR', 'gsize', 'gcol', 'floor', 'floorOp', 'floorY'];
 let S = DEF_SCENE(), sel = null;
 const MAX_OBJ = 3;
@@ -616,6 +616,8 @@ let envTex = null, bgTex = null;
 
 // grain + vignette overlay
 const ovScene = new THREE.Scene(), ovCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const lofiRT = new THREE.WebGLRenderTarget(300, 150, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, samples: 4 });
+const lofiScene = new THREE.Scene(); lofiScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: lofiRT.texture, depthTest: false, depthWrite: false, transparent: true })));
 const ovMat = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { uGrain: { value: .2 }, uVig: { value: .4 }, uTime: { value: 0 }, uGS: { value: 1 }, uCG: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
   vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader: `uniform float uGrain,uVig,uTime,uGS,uCG;uniform vec2 uRes;varying vec2 vUv;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
@@ -761,7 +763,8 @@ function sizeRenderer() {
   if (!override) { const r = $('frame').getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), k = Math.min(2, Math.min(r.width / fw, r.height / fh) * dpr * quality); w = Math.max(64, Math.round(fw * k)); h = Math.max(64, Math.round(fh * k)); }
   if (!override) { const r = $('frame').getBoundingClientRect(), k = Math.min(r.width / fw, r.height / fh), cw = Math.floor(fw * k) + 'px', ch = Math.floor(fh * k) + 'px'; if (canvas.style.width !== cw || canvas.style.height !== ch) { canvas.style.width = cw; canvas.style.height = ch; } }
   if (w !== W || h !== H) { W = w; H = h; renderer.setSize(W, H, false); glowRT.setSize(Math.max(32, W >> 1), Math.max(32, H >> 1)); bloom.setSize(W, H); }
-  camera.aspect = fw / fh; camera.updateProjectionMatrix(); ovMat.uniforms.uRes.value.set(W, H); ovMat.uniforms.uGS.value = Math.max(1, S.gsize * W / fw);
+  camera.aspect = fw / fh; camera.updateProjectionMatrix(); ovMat.uniforms.uRes.value.set(W, H); const u = Math.min(fw, fh) / 1080; ovMat.uniforms.uGS.value = Math.max(1, S.gsize * u * W / fw, S.lofi ? W / (fw / u * .28) : 0);
+  const rl = $('resNote'); if (rl && !override) { const txt = S.lofi ? `Lo-fi: drawn at ${Math.round(fw / u * .28)} × ${Math.round(fh / u * .14)} px and stretched` : `Sharp: drawn at ${W} × ${H} px`; if (rl.textContent !== txt) rl.textContent = txt; }
 }
 function draw(tt, { transparent = false } = {}) {
   animate(tt); rcam.aspect = camera.aspect; rcam.updateProjectionMatrix();
@@ -770,7 +773,13 @@ function draw(tt, { transparent = false } = {}) {
   if (transparent || rec) helper.visible = false;
   if (transparent) { scene.background = null; renderer.setClearColor(0x000000, 0); }
   applyLighting();
-  renderer.autoClear = true; renderer.render(scene, rcam);
+  renderer.autoClear = true;
+  if (S.lofi) { // lo-fi: draw the scene small and stretch it back up, the soft smeared look
+    const [fw, fh] = fmtSize(), u = 1080 / Math.min(fw, fh), lw = Math.max(16, Math.round(fw * u * .28)), lh = Math.max(16, Math.round(fh * u * .14));
+    if (lofiRT.width !== lw || lofiRT.height !== lh) lofiRT.setSize(lw, lh);
+    renderer.setRenderTarget(lofiRT); renderer.clear(); renderer.render(scene, rcam); renderer.setRenderTarget(null);
+    renderer.clear(); renderer.render(lofiScene, ovCam);
+  } else renderer.render(scene, rcam);
   if (!transparent && S.glow > 0) {
     helper.visible = false; scene.background = null; const fmv = floorMirror.visible, fsv = floorShadow.visible; floorMirror.visible = floorShadow.visible = false; const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(); renderer.setClearColor(0x000000, 1);
     renderer.setRenderTarget(glowRT); renderer.clear(); renderer.render(scene, rcam); renderer.setRenderTarget(null); scene.background = bgTex; floorMirror.visible = fmv; floorShadow.visible = fsv; renderer.setClearColor(cc, ca);
@@ -885,7 +894,7 @@ $('ed').addEventListener('input', e => {
 });
 
 /* =================== scene controls =================== */
-const sceneKeys = ['loop', 'orbit', 'exposure', 'grain', 'gsize', 'gcol', 'vig', 'sparkles', 'envI', 'envRot', 'key', 'keyEl', 'shadows', 'glow', 'glowThr', 'glowR', 'floor', 'floorOp', 'floorY', 'bgMode', 'bg1', 'bg2', 'bg3', 'fmt', 'fill', 'autofit', 'tilt'];
+const sceneKeys = ['loop', 'orbit', 'exposure', 'grain', 'gsize', 'gcol', 'vig', 'sparkles', 'envI', 'envRot', 'key', 'keyEl', 'shadows', 'glow', 'glowThr', 'glowR', 'floor', 'floorOp', 'floorY', 'bgMode', 'bg1', 'bg2', 'bg3', 'fmt', 'fill', 'autofit', 'tilt', 'lofi'];
 const BG_LABELS = { solid: ['Colour'], linear: ['Top', 'Middle', 'Bottom'], radial: ['Centre', 'Edge'], glow: ['Base', 'Glow'] };
 function syncScene() {
   for (const k of sceneKeys) { const el = $(k); if (el.type === 'checkbox') el.checked = !!S[k]; else el.value = S[k]; const out = k === 'fill' ? $('fillOut') : k === 'tilt' ? $('tiltOut') : el.parentElement.querySelector('output'); if (out) out.textContent = k === 'loop' ? S[k] + ' s' : k === 'orbit' ? (S[k] ? S[k] + ' turn' + (S[k] > 1 ? 's' : '') : 'Off') : k === 'envRot' || k === 'keyEl' ? Math.round(S[k]) + '°' : k === 'gsize' ? (+S[k]).toFixed(1) + ' px' : k === 'fill' ? Math.round(S[k] * 100) + '%' : k === 'tilt' ? Math.round(S[k]) + '°' : (+S[k]).toFixed(2); }
@@ -1060,9 +1069,9 @@ async function offerFile(blob, name) {
   status('Saving files is not available in this view. Open the artifact on claude.ai to save.');
 }
 $('png').onclick = () => {
-  const k = +$('pngScale').value, [fw, fh] = fmtSize(); override = [fw * k, fh * k]; sizeRenderer();
+  const [fw, fh] = fmtSize(), mx = Math.min(8192, renderer.capabilities.maxTextureSize || 8192), k = Math.min(+$('pngScale').value, mx / Math.max(fw, fh)); override = [Math.round(fw * k), Math.round(fh * k)]; sizeRenderer();
   draw(t, { transparent: !$('incBg').checked });
-  canvas.toBlob(b => { override = null; offer(b, `three-d-${fw * k}x${fh * k}${!$('incBg').checked ? '-transparent' : ''}.png`); }, 'image/png');
+  canvas.toBlob(b => { override = null; offer(b, `three-d-${Math.round(fw * k)}x${Math.round(fh * k)}${!$('incBg').checked ? '-transparent' : ''}.png`); }, 'image/png');
 };
 $('vid').onclick = () => {
   if (rec) return; if (!window.MediaRecorder || !canvas.captureStream) { status('Video recording is not supported in this browser.'); return; }
