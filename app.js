@@ -250,17 +250,50 @@ def('thorns', 'Thorn web', 'Spike length', 'Web thickness', o => {
   geo.unshift(sdfMesh(P, .09));
   return merge(geo);
 });
+// slime membrane: a stretched liquid sheet. Strands run along the edges of a Voronoi pattern (one hole per cell),
+// hole corners are filleted so the holes come out round, and a few small eyelets are punched through the strands.
+const MCS = {};
+function fieldMesh(N, B, fill) {
+  let mc = MCS[N]; if (!mc) mc = MCS[N] = new MarchingCubes(N, new THREE.MeshBasicMaterial(), false, false, 400000);
+  const D = mc.field, h = N / 2; D.fill(-1e3); fill(D, N, i => (i - h) / h * B);
+  mc.isolation = 0; mc.normal_cache.fill(0); mc.update();
+  const n = mc.count, pos = mc.positionArray.slice(0, n * 3), nor = mc.normalArray.slice(0, n * 3);
+  for (let i = 0; i < n * 3; i += 3) { pos[i] *= B; pos[i + 1] *= B; pos[i + 2] *= B; const l = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1; nor[i] /= l; nor[i + 1] /= l; nor[i + 2] /= l; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); return g;
+}
 def('membrane', 'Slime web', 'Holes', 'Strand thickness', o => {
-  const R = rng(o.seed), n = 7 + Math.round(o.amount * 8), pts = []; let tries = 0;
-  while (pts.length < n && tries++ < 600) { const a = R() * TAU, r = Math.sqrt(R()) * 1.05, p = new V3(Math.cos(a) * r, Math.sin(a) * r * .85, (R() - .5) * .12); if (pts.every(q => q.distanceTo(p) > .46)) pts.push(p); }
-  const P = [], th = .04 + o.thick * .06, seen = new Set();
-  for (let i = 0; i < pts.length; i++) {
-    const near = pts.map((q, j) => [q.distanceTo(pts[i]), j]).filter(x => x[1] !== i).sort((a, b) => a[0] - b[0]).slice(0, 3);
-    for (const [d, j] of near) { const key = Math.min(i, j) + '-' + Math.max(i, j); if (seen.has(key) || d > 1.0) continue; seen.add(key);
-      const a = pts[i], b = pts[j], mid = a.clone().lerp(b, .5).add(new V3((R() - .5) * .12, (R() - .5) * .12, (R() - .5) * .1)), rm = th * (.75 + R() * .35); P.push([a.x, a.y, a.z, mid.x, mid.y, mid.z, th * 1.15, rm], [mid.x, mid.y, mid.z, b.x, b.y, b.z, rm, th * 1.15]); }
-    const nr = th * (1.1 + R() * .35); P.push([pts[i].x, pts[i].y, pts[i].z, pts[i].x, pts[i].y, pts[i].z, nr, nr]);
-  }
-  return sdfMesh(P, .22);
+  // a stretched liquid web. Strands follow the edges of a warped Voronoi pattern (one hole per cell); hole corners
+  // are filleted so holes come out round, every edge carries a rounded bead (crisp rim line), and wide junctions dome up.
+  const R = rng(o.seed), E = 1.45, seeds = [], ph = R() * 9;
+  const sp = 1.55 - o.amount * .55; let tries = 0;
+  while (tries++ < 4000 && seeds.length < 90) { const x = (R() * 2 - 1) * E, y = (R() * 2 - 1) * E, r = sp * (.3 + R() * 1.25); if (seeds.every(q => Math.hypot(q[0] - x, q[1] - y) > Math.min(r, q[2]))) seeds.push([x, y, r]); }
+  const W = .008 + o.thick * .03, ns = (x, y) => Math.sin(x * 3.1 + ph) * Math.sin(y * 2.7 - ph * .7) * .5 + Math.sin(x * 7.3 - y * 5.1 + ph * 2) * .25;
+  const eyes = []; for (let i = 0; i < 4; i++) eyes.push([(R() * 2 - 1) * .8, (R() * 2 - 1) * .8, .028 + R() * .02]);
+  const Hm = .03 + o.thick * .03, B = 1.1, N = 160;
+  return fieldMesh(N, B, (D, N, wd) => {
+    for (let yi = 1; yi < N - 1; yi++) for (let xi = 1; xi < N - 1; xi++) {
+      const x0 = wd(xi), y0 = wd(yi), x = x0 + .15 * Math.sin(y0 * 3.6 + ph) + .06 * Math.sin(y0 * 7 - x0 * 4 + ph * 3) + .012 * Math.sin(x0 * 13 + y0 * 5), y = y0 + .15 * Math.sin(x0 * 3.2 - ph) + .06 * Math.sin(x0 * 6.3 + y0 * 3 + ph * 2) + .012 * Math.sin(y0 * 12 - x0 * 6);
+      let i1 = 0, d1 = 1e9; for (let i = 0; i < seeds.length; i++) { const d = (seeds[i][0] - x) ** 2 + (seeds[i][1] - y) ** 2; if (d < d1) { d1 = d; i1 = i; } }
+      let e1 = 1e9, e2 = 1e9; const sx = seeds[i1][0], sy = seeds[i1][1];
+      for (let i = 0; i < seeds.length; i++) { if (i === i1) continue; const qx = seeds[i][0], qy = seeds[i][1], L = Math.hypot(qx - sx, qy - sy), d = ((qx - x) ** 2 + (qy - y) ** 2 - d1) / (2 * L); if (d < e1) { e2 = e1; e1 = d; } else if (d < e2) e2 = d; }
+      const kf = .11, e0 = -kf * Math.log(Math.exp(-e1 / kf) + Math.exp(-e2 / kf)), e = Math.sqrt(e0 * e0 + .0009) - .03;   // round the crest so strands have no ridge line
+      const fade = Math.min(1, Math.max(0, (Math.max(Math.abs(x0), Math.abs(y0)) - 1.0) / .07));
+      const wl = W * Math.max(.6, 1 + .6 * ns(x, y)) * (1 - fade);
+      let m = wl - e;   // distance to the nearest hole edge, positive inside the web
+      // eyelets: a small hole with a raised ring around it
+      let ring = 0; for (const [ex, ey, er] of eyes) { const de = Math.hypot(x - ex, y - ey); m = Math.max(m, Math.min(er * 2.6 - de, .05)); m = Math.min(m, de - er); const t = (de - er * 1.9) / (er * .9); ring += Math.exp(-t * t); }
+      // round tube profile: the edge curve has the strand's own half-width as radius, so strands are round all the way to the rim;
+      // wider junctions keep rising gently into a dome
+      const Rr = Math.max(wl, Hm * .6) * (1 + .4 * ring), t = Math.min(1, Math.max(0, (m - Rr) / (Hm * 5))), dome = Hm * 1.2 * t * t * (3 - 2 * t);
+      const sl = t > 0 && t < 1 ? Hm * 1.2 * 6 * t * (1 - t) / (Hm * 5) : 0, gn = 1 / Math.sqrt(1 + sl * sl);
+      const bend = .1 * Math.sin(x0 * 1.7 + ph) * Math.cos(y0 * 1.3 - ph) + .05 * Math.sin(x0 * 4 - y0 * 3 + ph);
+      for (let zi = 1; zi < N - 1; zi++) {
+        const z = wd(zi) - bend; if (Math.abs(z) > .25) continue;
+        const d = m < Rr ? Math.hypot(Rr - m, z / .85) - Rr : (Math.abs(z) / .85 - Rr - dome) * gn;
+        D[xi + yi * N + zi * N * N] = -d;
+      }
+    }
+  });
 });
 def('flames', 'Flames', 'Height', 'Thickness', o => {
   const R = rng(o.seed), P = [], n = 5 + (R() * 3 | 0), Hf = 1.3 + o.amount * 1.3, th = .08 + o.thick * .09;
@@ -400,13 +433,13 @@ function stoneMat(color, fx) {
   m.customProgramCacheKey = () => 'stone'; return m;
 }
 function neonMat(color, fx) {
-  const m = new THREE.MeshPhysicalMaterial({ color: '#3b3550', metalness: 1, roughness: .16, clearcoat: 1, clearcoatRoughness: .05 }), u = { uRim: { value: new THREE.Color(color) }, uK: { value: 1 + fx * 3.5 } };
+  const m = new THREE.MeshPhysicalMaterial({ color: '#b8a4b8', metalness: 1, roughness: .1, clearcoat: 1, clearcoatRoughness: .06 }), u = { uRim: { value: new THREE.Color(color) }, uK: { value: 1 + fx * 3.5 } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim;uniform float uK;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float e=1.-max(dot(normalize(vNormal),normalize(vViewPosition)),0.);totalEmissiveRadiance+=uRim*uK*(smoothstep(.7,.88,e)*(1.-.6*smoothstep(.96,1.,e))+pow(e,6.)*.4);}');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{vec3 nn=normalize(vNormal);float e=1.-abs(dot(nn,normalize(vViewPosition)));float ln=smoothstep(.7,.84,e)*(1.-smoothstep(.95,1.,e));totalEmissiveRadiance+=uRim*uK*(ln*4.+smoothstep(.5,.9,e)*.08);}');
   };
-  m.customProgramCacheKey = () => 'neon'; return m;
+  m.customProgramCacheKey = () => 'neon2'; return m;
 }
 function makeMaterial(fin, color, fx) {
   switch (fin) {
@@ -441,7 +474,7 @@ const STYLES = {
   rock: LT({ name: 'Carved Stone', fin: 'stone', bg: ['solid', '#d9c83a'], grain: .05, vig: 0, sparkles: false, exposure: 1, envI: .45, key: 3.2, keyEl: 48, shadows: true, sw: 'radial-gradient(circle at 50% 50%,#9d9a93 0,#d2cfc8 30%,#d9c83a 31%)' }),
   thorns: LT({ name: 'Chrome Thorns', fin: 'chrome', bg: ['linear', '#1b2470', '#3f6ed8', '#8fd0f5'], grain: .42, gsize: 1.6, vig: .1, sparkles: true, exposure: 1.0, envI: .85, glow: .35, glowThr: 1.1, glowR: .3, sw: 'radial-gradient(circle at 45% 45%,#fff 0,#c9d4ff 8%,#ff8fd8 12%,transparent 14%),linear-gradient(#1b2470,#3f6ed8 55%,#8fd0f5)' }),
   flames: LT({ name: 'Chrome Flames', fin: 'chrome', bg: ['glow', '#f2121c', '#ffd21a'], grain: .22, gsize: 1.3, vig: 0, sparkles: true, exposure: 1.0, envI: .8, glow: .55, glowThr: 1.15, glowR: .6, sw: 'radial-gradient(ellipse at 50% 55%,#e8f6ff 0,#7cc8ff 12%,#c0581a 20%,transparent 24%),linear-gradient(#f2121c 65%,#ff7a1a 88%,#ffd21a)' }),
-  slime: LT({ name: 'Neon Slime', fin: 'neon', bg: ['linear', '#05040f', '#10285e', '#1c7a90'], grain: .12, vig: .2, sparkles: false, exposure: 1.0, envI: .9, glow: .45, glowThr: 1.0, glowR: .3, sw: 'radial-gradient(circle at 50% 50%,#05040f 0 16%,#3dff6e 17% 19%,#e8e4f4 21%,#3b3550 27%,#3dff6e 29%,transparent 31%),linear-gradient(#05040f,#10285e 50%,#1c7a90)' }),
+  slime: LT({ name: 'Neon Slime', fin: 'neon', bg: ['linear', '#0d051c', '#051c52', '#187b78'], grain: .1, vig: .12, sparkles: false, exposure: 1.0, envI: .62, glow: .3, glowThr: .9, glowR: .3, sw: 'radial-gradient(circle at 50% 50%,#05040f 0 16%,#3dff6e 17% 19%,#e8e4f4 21%,#3b3550 27%,#3dff6e 29%,transparent 31%),linear-gradient(#05040f,#10285e 50%,#1c7a90)' }),
 };
 function bgTexture(b) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const g = c.getContext('2d'), mix = (x, y, t) => '#' + new THREE.Color(x).lerp(new THREE.Color(y), t).getHexString();
@@ -470,7 +503,16 @@ function envScene(key) {
   else if (key === 'rock') { s.background = new THREE.Color('#1e1e1e'); add(12, 12, [0, 7, 1], '#ffffff', 1.4); add(8, 8, [-6, 2, 5], '#ffffff', 1); add(8, 8, [6, -2, 3], '#ffffff', .35); }
   else if (key === 'thorns') { s.background = new THREE.Color('#1d3a8a'); add(16, 8, [0, 7, 0], '#1b2470', 1.5); add(16, 8, [0, -7, 0], '#9fdcff', 2.2); add(.5, 7, [-5, 2, 4], '#fff', 6); add(6, .4, [3, 5, 3], '#fff', 5); add(3, 3, [4, -2, 4], '#ff4fc0', 4); add(3, 3, [-5, -3, -2], '#ff4fc0', 3.5); add(8, 6, [0, 0, -7], '#3f6ed8', 2); add(2, 6, [6, 0, -1], '#bfe6ff', 4); dot([2, 3, 6], '#fff', 60, .2); }
   else if (key === 'flames') { s.background = new THREE.Color('#6fbcf2'); for (const [x, z] of [[0, -8], [0, 8], [-8, 0], [8, 0]]) { add(16, 7, [x, 5, z], '#2f9cf2', 1.5); add(16, .3, [x, 1.5, z], '#ffffff', 7); add(16, .9, [x, .95, z], '#2a0d03', .6); add(16, 9, [x, -4, z], '#d0601c', 1.2); add(16, 1.4, [x, -7, z], '#3a1405', .8); } add(16, 16, [0, 8, 0], '#bfe4ff', 1.6); add(16, 16, [0, -8, 0], '#3a1606', 1); dot([3, 4, 5], '#fff', 80, .25); }
-  else if (key === 'slime') { s.background = new THREE.Color('#04040c'); add(5, 9, [-5, 2, 3], '#fff', 6); add(10, 3.5, [0, 6, 2], '#ffe8f4', 5); add(6, 6, [5, -2, 3], '#18b8b8', 3); add(6, 4, [0, 0, 7], '#c9c3e6', 1.6); add(4, 4, [-4, -4, 4], '#1fd0c0', 2.5); add(10, 10, [0, -7, 0], '#0f6f8a', 2.5); add(6, 6, [0, 0, -7], '#2a1660', 1.5); add(1.2, 6, [4, 3, -3], '#fff', 5); }
+  else if (key === 'slime') {
+    // painted sky: near-black violet in front, soft lilac-white light up high, teal pooled below the horizon
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d');
+    const v = g.createLinearGradient(0, 0, 0, 512); v.addColorStop(0, '#2a1e34'); v.addColorStop(.2, '#140c1c'); v.addColorStop(.42, '#0c0712'); v.addColorStop(.6, '#080510'); v.addColorStop(.72, '#072a34'); v.addColorStop(.86, '#0a4e5a'); v.addColorStop(1, '#052c34'); g.fillStyle = v; g.fillRect(0, 0, 1024, 512);
+    const blob = (x, y, rx, ry, col, a) => { g.save(); g.translate(x, y); g.scale(rx / ry, 1); const r = g.createRadialGradient(0, 0, 0, 0, 0, ry); r.addColorStop(0, col.replace('A', a)); r.addColorStop(.55, col.replace('A', a * .55)); r.addColorStop(1, col.replace('A', 0)); g.fillStyle = r; g.beginPath(); g.arc(0, 0, ry, 0, TAU); g.fill(); g.restore(); };
+    blob(250, 215, 90, 55, 'rgba(255,222,240,A)', .5); for (const [bx, by, bw, bh] of [[240, 200, 34, 22], [300, 250, 26, 12], [175, 168, 30, 10], [210, 280, 18, 10], [330, 185, 20, 14], [140, 230, 16, 9]]) blob(bx, by, bw, bh, 'rgba(255,226,242,A)', 1); blob(330, 110, 300, 80, 'rgba(255,236,250,A)', 1); blob(780, 120, 240, 70, 'rgba(236,226,255,A)', 1); blob(520, 30, 520, 60, 'rgba(255,244,252,A)', 1); blob(130, 120, 150, 70, 'rgba(255,236,250,A)', .9); blob(40, 200, 120, 60, 'rgba(230,220,255,A)', .5);
+    g.fillStyle = 'rgba(30,170,190,.5)'; g.fillRect(470, 236, 554, 44); g.fillRect(0, 236, 60, 44); blob(768, 262, 320, 60, 'rgba(50,200,215,A)', .6); blob(560, 262, 120, 40, 'rgba(50,200,215,A)', .5); blob(980, 262, 120, 40, 'rgba(50,200,215,A)', .5); blob(512, 410, 500, 40, 'rgba(40,200,210,A)', .25); blob(150, 390, 160, 30, 'rgba(70,230,210,A)', .2);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(9, 64, 32), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, color: new THREE.Color(1, 1, 1).multiplyScalar(11) })); s.add(sky); s.background = new THREE.Color('#05040a');
+  }
   else if (key === 'prism') { s.background = new THREE.Color('#000000'); addR(12, 5, [-6, 1, 3], 3); addR(10, 6, [5, -1, -4], 2.6, 1.2); addR(10, 4, [0, 5, -3], 2.2, .4); addR(8, 4, [2, -5, 3], 2, 2); add(.3, 8, [3, 0, 6], '#fff', 7); add(8, .3, [0, 6, 1], '#fff', 5); add(.4, 6, [-3, -2, -6], '#fff', 5); }
   else if (key === 'holo') { s.background = new THREE.Color('#020203'); addR(12, 6, [-6, 2, 2], 1.6, .3); addR(10, 6, [5, -2, -3], 1.4, 1.6); add(6, 3, [0, 6, 2], '#ffffff', 2.5); add(.5, 7, [5, 1, 4], '#fff', 4); add(10, 10, [0, -6, 0], '#151518', 1); }
   else if (key === 'resin') { s.background = new THREE.Color('#8a8c8b'); add(10, 10, [0, 7, 1], '#ffffff', 2.4); add(6, 6, [-6, 2, 4], '#ffffff', 1.6); add(6, 6, [6, 0, 3], '#ffffff', .8); add(14, 14, [0, -6, 0], '#8a8c8b', 1); add(10, 10, [0, 0, -7], '#9a9c9b', 1); }
@@ -495,7 +537,7 @@ const TEMPLATES = {
   'Stone crescent': { style: 'rock', bg: ['solid', '#5b48c8'], objs: [T('crescent', 'stone', 1.25, [0, .45, 0], { amount: .5, anim: 'sway', phase: 0 }), T('sunburst', 'stone', 1.0, [0, -1.3, -.3], { amount: .15, thick: .45, anim: 'sway', phase: 0 })] },
   'Chrome thorns': { style: 'thorns', objs: [T('thorns', 'chrome', 2.0, [-1.5, 1.2, 0], { seed: .21, amount: .7, anim: 'float' }), T('thorns', 'chrome', 1.9, [1.7, 1.0, -.3], { seed: .63, amount: .7, anim: 'float' }), T('thorns', 'chrome', 1.95, [-1.3, -1.6, .2], { seed: .37, amount: .7, anim: 'float' }), T('thorns', 'chrome', 1.8, [1.8, -1.6, 0], { seed: .88, amount: .7, anim: 'float' })] },
   'Chrome flames': { style: 'flames', objs: [T('flames', 'chrome', 2.5, [-.3, -.3, 0], { seed: .3, amount: .8, anim: 'sway' }), T('flames', 'chrome', 1.5, [1.7, 1.3, -.6], { seed: .71, amount: .6, rot: [0, 0, -25], anim: 'sway' })] },
-  'Neon slime': { style: 'slime', objs: [T('membrane', 'neon', 2.4, [0, 0, 0], { seed: .4, amount: .6, rot: [-28, 10, 0], anim: 'float' }), T('membrane', 'neon', 1.4, [2, 1.6, -1], { seed: .9, amount: .3, rot: [-20, -20, 10], anim: 'float' })] },
+  'Neon slime': { style: 'slime', objs: [T('capsule', 'neon', 2.3, [0, 0, 0], { amount: .45, rot: [0, 0, -35], anim: 'sway' })] },
   'Prism band': { style: 'prism', objs: [T('pipe', 'prism', 1.9, [0, 0, 0], { amount: .2, thick: .58, rot: [62, -28, 18], anim: 'wobble', fx: .7 })] },
   'Holo nut': { style: 'holo', objs: [T('nut', 'holo', 1.7, [0, .1, 0], { amount: .45, thick: .45, rot: [-22, 50, 6], anim: 'sway' })] },
   'Frosted trio': { style: 'resin', objs: [T('asterisk', 'resin', 1.55, [-1.2, .55, -.6], { color: '#ff3a1e', amount: .6, rot: [-10, 25, 0], anim: 'sway', fx: .25 }), T('capsule', 'resin', 1.4, [1.35, .6, -1.2], { color: '#ffd41a', amount: .35, anim: 'float', fx: .95 }), T('pipe', 'resin', .95, [.35, -.95, .6], { color: '#8a2bff', amount: .55, thick: .45, rot: [8, -35, 0], anim: 'float', fx: .1 })] },
