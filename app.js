@@ -356,11 +356,11 @@ float fibres(vec3 p,vec3 n){
   {vec3 g=p/.26,ci=floor(g);vec3 r=hh3(ci);
    if(r.x<.3){vec3 c=(ci+.3+.4*hh3(ci+7.1))*.26;vec3 d=normalize(hh3(ci+3.3)*2.-1.);d=normalize(d-n*dot(d,n)*.85);
      vec3 b=normalize(cross(n,d));vec3 v=p-c;float a=dot(v,d),hl=.05+.06*r.y;float t=clamp(a,-hl,hl);
-     vec3 q=v-d*t-b*(r.z-.5)*2.2*(t*t/hl);q-=n*dot(q,n);float dist=length(q),w=.0022+.0016*r.z,aa=fwidth(dist)*1.2+1e-5;
-     float fade=1.-smoothstep(.6,1.,abs(a)/hl);o+=(1.-smoothstep(w,w+aa,dist))*fade*(.45+.55*r.y);}}
+     vec3 q=v-d*t-b*(r.z-.5)*.9*(t*t/hl);q-=n*dot(q,n);float dist=length(q),w0=.0022+.0016*r.z,px=length(fwidth(p))*.45+1e-5,w=max(w0,px);
+     float fade=1.-smoothstep(.6,1.,abs(a)/hl);o+=(1.-smoothstep(w*.4,w+px,dist))*fade*(.45+.55*r.y)*(w0/w);}}
   {vec3 g=p/.07,ci=floor(g);vec3 r=hh3(ci+11.);
-   if(r.x<.025){vec3 c=(ci+.25+.5*hh3(ci+5.7))*.07;vec3 q=p-c;q-=n*dot(q,n);float dist=length(q),rad=.0025+.003*r.y,aa=fwidth(dist)*1.2+1e-5;
-     o+=(1.-smoothstep(rad,rad+aa,dist))*(.5+.5*r.z);}}
+   if(r.x<.025){vec3 c=(ci+.25+.5*hh3(ci+5.7))*.07;vec3 q=p-c;q-=n*dot(q,n);float dist=length(q),r0=.0025+.003*r.y,px=length(fwidth(p))*.5+1e-5,rad=max(r0,px);
+     o+=(1.-smoothstep(rad*.3,rad+px,dist))*(.5+.5*r.z)*(r0/rad)*(r0/rad);}}
   return clamp(o,0.,1.);}`;
 function palMat(kind, color, fx) {
   const P = PAL[kind], c = PALCFG[kind];
@@ -421,7 +421,7 @@ function glassMat(color, fx, o = {}) {
 #endif
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'glassd3'; return m;
+  m.customProgramCacheKey = () => 'glassd4'; return m;
 }
 function resinMat(color, fx) {
   const c = new THREE.Color(color), m = new THREE.MeshPhysicalMaterial({ color: c, metalness: 0, roughness: .38, transmission: 1, thickness: 1.1, ior: 1.42, clearcoat: .3, clearcoatRoughness: .45, specularIntensity: .6, envMapIntensity: 1.1 }), u = { uFade: { value: fx } };
