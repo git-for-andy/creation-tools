@@ -3,6 +3,7 @@ import { OrbitControls } from './lib/OrbitControls.js';
 import { TransformControls } from './lib/TransformControls.js';
 import { MarchingCubes } from './lib/objects/MarchingCubes.js';
 import { Reflector } from './lib/objects/Reflector.js';
+import PIN_MESH from './lib/safetypin-mesh.js';
 import { UnrealBloomPass } from './lib/postprocessing/UnrealBloomPass.js';
 
 const $ = id => document.getElementById(id);
@@ -243,40 +244,24 @@ function pathFn(pts) {
   const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + pts[i].distanceTo(pts[i - 1])); const T = L[L.length - 1];
   return t => { const d = t * T; let i = 1; while (i < L.length - 1 && L[i] < d) i++; const k = (d - L[i - 1]) / ((L[i] - L[i - 1]) || 1); return pts[i - 1].clone().lerp(pts[i], k); };
 }
-def('safetypin', 'Safety pin', 'Length', 'Wire', o => {
-  // closed safety pin: a 1½-turn spring coil, two bars that spread from the coil to a wide pressed-metal cap.
-  // The cap is a puffy rounded hood: a full front sheet over the head end with an oval opening curling in,
-  // a curved lip where the front sheet stops, and a back plate below it that the bars run in over.
-  const len = 1.9 + o.amount * 1.3, r = .026 + o.thick * .03, cr = .115 + r * 1.2, cx = -len / 2 + cr, Rc = .3 + r * .8, Lc = .6, hx = len / 2 - Rc, dz = r * 1.2;
-  const yb = Rc * .66;
-  const A = [], N = 96, turns = 1.5;
-  for (let i = 0; i <= N; i++) { const f = i / N, a = -Math.PI / 2 - f * turns * TAU; A.push(new V3(cx + Math.cos(a) * cr, Math.sin(a) * cr, -dz + 2 * dz * f)); }
-  A.push(new V3(cx + .12, cr, dz * .6), new V3(hx - Lc * .3, yb, 0));
-  const clasp = tube(pathFn(A), r, false, 320, 20);
-  const p0 = new V3(cx, -cr, -dz), pm = new V3(cx + .12, -cr, -dz * .6), p1 = new V3(hx - Lc * .25, -yb, 0);
-  const pin = tube(pathFn([p0, pm, p1]), r, false, 80, 20);
-  const dir = p1.clone().sub(pm).normalize(), tip = new THREE.ConeGeometry(r, .12, 20, 1, true);
-  tip.translate(0, .06, 0); tip.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), dir)); tip.translate(p1.x, p1.y, p1.z);
-  const Tz = r * 1.6 + .055, rr = Tz * .85, ox = (Rc - Lc) / 2, BB = (Rc + Lc) / 2 + .08, zc = -r * 1.15;
-  const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * .25; };
-  const capD = (x, y, z) => {
-    const w = Rc * (1 - .03 * Math.max(0, -x) / Lc); // a touch narrower toward the bars
-    const d2 = x > 0 ? Math.hypot(x, y) - Rc : Math.max(Math.abs(y) - w, -(x + Lc));
-    const zz = Math.abs(z + (z > 0 ? 0 : 0)) - Tz * (z > 0 ? 1 : .7);
-    let d = Math.hypot(Math.max(d2 + rr, 0), Math.max(zz + rr, 0)) + Math.min(Math.max(d2 + rr, zz + rr), 0) - rr;
-    // front sheet stops at a curved lip; below it only the back plate remains
-    const xl = -Lc * .82 + .1 * (y / Rc) + .2 * (y / Rc) * (y / Rc);
-    d = smax(d, xl - x, .05);
-    // the oval opening where the sheet curls in, sunk deep into the hood
-    const ex = (x + .06) / .2, ey = (y - Rc * .12) / .095, eo = (Math.hypot(ex, ey) - 1) * .095;
-    d = smax(d, -Math.max(eo, -Tz * .35 - z), .035);
-    return d;
-  };
-  const cap = fieldMesh(Math.round(80 * (o.q || 1)), BB, (D, N, wd) => {
-    for (let zi = 0; zi < N; zi++) for (let yi = 0; yi < N; yi++) for (let xi = 0; xi < N; xi++) D[xi + yi * N + zi * N * N] = -capD(wd(xi) + ox, wd(yi), wd(zi));
-  });
-  cap.translate(hx + ox, 0, 0);
-  return merge([clasp, pin, tip, cap]);
+// the closed safety pin is the user's own model (lib/safetypin-mesh.js), decoded once. Length stretches only the
+// straight bars between the cap and the coil; Depth fattens or flattens it front to back.
+let PIN_BASE = null;
+function pinBase() {
+  if (PIN_BASE) return PIN_BASE;
+  const [lo, hi, nv, b64] = PIN_MESH, bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), q = new Uint16Array(bin.buffer, 0, nv * 3);
+  const pos = new Float32Array(nv * 3);
+  // the model lies cap at -x; turn it half round about y so the cap sits at +x like the other wire shapes
+  for (let i = 0; i < nv * 3; i++) { const k = i % 3, v = lo[k] + q[i] / 65535 * (hi[k] - lo[k]); pos[i] = k === 1 ? v : -v; }
+  return PIN_BASE = { pos, idx: new Uint16Array(bin.buffer.slice(nv * 6)) };
+}
+def('safetypin', 'Safety pin', 'Length', 'Depth', o => {
+  const { pos, idx } = pinBase(), P = pos.slice(), s = .6 + o.amount * .8, d = .6 + o.thick * .8, x0 = -1, x1 = 1;
+  for (let i = 0; i < P.length; i += 3) {
+    const x = P[i]; P[i] = x < x0 ? x0 * s + (x - x0) : x > x1 ? x1 * s + (x - x1) : x * s; P[i + 2] *= d;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.computeVertexNormals(); return g;
 });
 def('asterisk', 'Puffy asterisk', 'Arms', 'Puffiness', o => {
   const n = 5 + Math.round(o.amount * 5), r = .16 + o.thick * .12, P = [];
@@ -1402,7 +1387,7 @@ document.addEventListener('focusout', e => { const out = e.target.closest && e.t
 // wake sliders: each range input becomes a row of thin bars, solid up to the value and faint after it.
 // Every bar the value sweeps past takes a little energy from how fast it moved and springs up, then all of it
 // decays at one rate, so the tallest bars are always at the hand and the run tails off behind it.
-const WK_PITCH = 5, WK_MOTION = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const WK_PITCH = 7, WK_MOTION = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wkFrac = el => clamp((+el.value - +el.min) / ((+el.max - +el.min) || 1), 0, 1);
 function wakeify(el) {
   if (el._wk) return el._wk;
@@ -1411,7 +1396,7 @@ function wakeify(el) {
   el.parentNode.insertBefore(wrap, el); wrap.append(tr, el);
   const st = el._wk = { wrap, tr, bars: [], energy: new Float32Array(0), at: wkFrac(el), lit: -2, down: false, lastX: 0, lastT: 0, speed: 0, raf: 0 };
   const layout = () => {
-    const w = tr.clientWidth; if (!w) return; const n = Math.max(8, Math.floor((w + 3) / WK_PITCH));
+    const w = tr.clientWidth; if (!w) return; const n = Math.max(8, Math.floor((w + 4) / WK_PITCH));
     if (n === st.bars.length) return;
     tr.textContent = ''; st.bars = []; st.energy = new Float32Array(n); st.lit = -2;
     for (let i = 0; i < n; i++) { const b = document.createElement('span'); b.className = 'wks-bar'; tr.append(b); st.bars.push(b); }
@@ -1446,7 +1431,7 @@ function wkLoop(st) {
     const dt = Math.min(.05, (now - prev) / 1000), fall = Math.exp(-dt * 6.5); prev = now; let live = false;
     for (let i = 0; i < st.energy.length; i++) {
       const e0 = st.energy[i]; let e = e0 * fall; if (e < .002) e = 0; else live = true; st.energy[i] = e;
-      if (e0) st.bars[i].style.transform = e ? `scaleY(${(1 + e * 1.6).toFixed(3)})` : '';
+      if (e0) { const b = st.bars[i]; b.style.transform = e ? `scaleY(${(1 + e * 1.6).toFixed(3)})` : ''; b.style.setProperty('--o', (.32 + .68 * Math.min(1, e * 1.6)).toFixed(3)); }
     }
     st.raf = live || st.down ? requestAnimationFrame(run) : 0;
   };

@@ -45,7 +45,7 @@ body.nopanel aside#panel{transform:translateX(110%);opacity:0;pointer-events:non
 .pbar{flex-basis:100%;display:flex;align-items:center;gap:10px;padding-right:6px}
 .pbar #play{min-width:78px;min-height:36px}
 .pbar .pl0{color:var(--mute);font-size:12px;white-space:nowrap}
-.pbar output{min-width:40px;font-size:12px;color:var(--mute)}
+.pbar output{min-width:40px;font-size:13px;color:#b4b4b4;font-variant-numeric:tabular-nums}
 .pbar #recentre{min-height:36px;margin-left:auto}
 .pbar[hidden]{display:none}
 .fillrow{margin-top:-4px}
@@ -71,15 +71,15 @@ summary span{margin-left:auto;text-transform:none;letter-spacing:0}
 .row>label{color:var(--ink);font-size:12.5px}
 .row.full{grid-template-columns:118px minmax(0,1fr)}
 .row select{width:100%}
-.row output{display:block;text-align:left;font-variant-numeric:tabular-nums;font-size:12.5px;border:1px solid var(--line2);border-radius:6px;padding:6px 7px;background:var(--field);cursor:text;white-space:nowrap;overflow:hidden}
+.row output{display:block;text-align:left;font-variant-numeric:tabular-nums;font-size:13px;color:#b4b4b4;border:1px solid transparent;border-radius:6px;padding:6px 4px;cursor:text;white-space:nowrap;overflow:hidden}
 .row output:focus{outline:1.5px solid var(--blue);background:rgba(255,255,255,.1)}
 /* wake sliders: the real range input sits invisibly under a row of thin bars (drawn by app.js) */
-.wks{position:relative;display:block;width:100%;min-width:0;height:28px;cursor:ew-resize;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.wks{position:relative;display:block;width:100%;min-width:0;height:30px;cursor:pointer;touch-action:pan-y;-webkit-user-select:none;user-select:none}
 .wks>input[type=range]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none;-webkit-appearance:none;appearance:none}
 .wks-track{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
-.wks-bar{flex:0 0 2px;height:13px;border-radius:1px;background:rgba(255,255,255,.26);transform-origin:50% 50%;will-change:transform;transition:background-color .12s}
-.wks-bar[data-on]{background:var(--ink,#fff)}
-.wks:has(input:focus-visible){outline:1.5px solid var(--blue);outline-offset:3px;border-radius:4px}
+.wks-bar{flex:0 0 3px;height:20px;border-radius:2px;background:#fff;opacity:var(--o,.32);transform-origin:50% 50%;will-change:transform,opacity}
+.wks-bar[data-on]{opacity:1}
+.wks:has(input:focus-visible){outline:1.5px solid var(--blue);outline-offset:4px;border-radius:4px}
 .pbar .wks{flex:1}
 .fillrow .wks{height:36px}
 input[type=color]{width:100%;height:32px;border:1px solid var(--line2);border-radius:6px;background:var(--field);padding:3px}
