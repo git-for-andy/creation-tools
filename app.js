@@ -610,6 +610,7 @@ const STYLES = {
   rock: LT({ name: 'Carved Stone', fin: 'stone', bg: ['solid', '#d9c83a'], grain: .05, vig: 0, sparkles: false, exposure: 1, envI: .45, key: 3.2, keyEl: 48, shadows: true, sw: 'radial-gradient(circle at 50% 50%,#9d9a93 0,#d2cfc8 30%,#d9c83a 31%)' }),
   thorns: LT({ name: 'Chrome Thorns', fin: 'chrome', bg: ['linear', '#1b2470', '#3f6ed8', '#8fd0f5'], grain: .42, gsize: 1.6, vig: .1, sparkles: true, exposure: 1.0, envI: .85, glow: .35, glowThr: 1.1, glowR: .3, sw: 'radial-gradient(circle at 45% 45%,#fff 0,#c9d4ff 8%,#ff8fd8 12%,transparent 14%),linear-gradient(#1b2470,#3f6ed8 55%,#8fd0f5)' }),
   flames: LT({ name: 'Chrome Flames', fin: 'chrome', bg: ['glow', '#f2121c', '#ffd21a'], grain: .22, gsize: 1.3, vig: 0, sparkles: true, exposure: 1.0, envI: .8, glow: .55, glowThr: 1.15, glowR: .6, sw: 'radial-gradient(ellipse at 50% 55%,#e8f6ff 0,#7cc8ff 12%,#c0581a 20%,transparent 24%),linear-gradient(#f2121c 65%,#ff7a1a 88%,#ffd21a)' }),
+  candy: LT({ name: 'Candy Chrome', fin: 'chrome', bg: ['solid', '#000000'], grain: 0, vig: 0, sparkles: false, exposure: 1.0, envI: 1, sw: 'radial-gradient(circle at 50% 50%,#000 0 22%,transparent 23%),conic-gradient(from 200deg,#ff2a8c,#25e05a,#1f6cff,#ff2a8c)' }),
   steel: LT({ name: 'Studio Steel', fin: 'steel', bg: ['radial', '#4c4c4c', '#232323'], grain: .16, gsize: 1.2, vig: .4, sparkles: false, exposure: 1.0, envI: 1, glow: .12, glowThr: 1.2, glowR: .35, sw: 'radial-gradient(circle at 50% 35%,#f4f4f4 0,#9a9a9a 9%,#3a3a3a 11%,#4a4a4a 40%,#232323 75%)' }),
   slime: LT({ name: 'Neon Slime', fin: 'neon', bg: ['linear', '#0d051c', '#051c52', '#187b78'], grain: .1, vig: .12, sparkles: false, exposure: 1.0, envI: .62, glow: .3, glowThr: .9, glowR: .3, sw: 'radial-gradient(circle at 50% 50%,#05040f 0 16%,#3dff6e 17% 19%,#e8e4f4 21%,#3b3550 27%,#3dff6e 29%,transparent 31%),linear-gradient(#05040f,#10285e 50%,#1c7a90)' }),
 };
@@ -652,6 +653,22 @@ function envScene(key) {
   }
   else if (key === 'prism') { s.background = new THREE.Color('#000000'); addR(12, 5, [-6, 1, 3], 3); addR(10, 6, [5, -1, -4], 2.6, 1.2); addR(10, 4, [0, 5, -3], 2.2, .4); addR(8, 4, [2, -5, 3], 2, 2); add(.3, 8, [3, 0, 6], '#fff', 7); add(8, .3, [0, 6, 1], '#fff', 5); add(.4, 6, [-3, -2, -6], '#fff', 5); }
   else if (key === 'holo') { s.background = new THREE.Color('#020203'); addR(12, 6, [-6, 2, 2], 1.6, .3); addR(10, 6, [5, -2, -3], 1.4, 1.6); add(6, 3, [0, 6, 2], '#ffffff', 2.5); add(.5, 7, [5, 1, 4], '#fff', 4); add(10, 10, [0, -6, 0], '#151518', 1); }
+  else if (key === 'candy') {
+    // a room painted by direction: hot pink overhead, electric blue behind the camera (so faces turned to you read
+    // blue), acid green to the sides, deep magenta underfoot and black behind the object. Mirror metal picks up
+    // smooth pink, green and blue bands as surfaces turn.
+    s.background = new THREE.Color('#000000');
+    const g = new THREE.SphereGeometry(40, 160, 80), P = g.attributes.position, C = new Float32Array(P.count * 3), d = new V3();
+    const pink = new THREE.Color('#ff1a78'), blue = new THREE.Color('#1262ff'), green = new THREE.Color('#18d846'), mag = new THREE.Color('#c80a52'), c = new THREE.Color();
+    const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    for (let i = 0; i < P.count; i++) {
+      d.fromBufferAttribute(P, i).normalize(); c.setRGB(0, 0, 0);
+      const side = 1 - ss(.5, .95, Math.abs(d.y)), wb = ss(-.25, .55, d.z) * side, wg = ss(.72, .99, Math.abs(d.x)) * side * (1 - ss(-.1, .35, d.z)), wp = ss(.1, .8, d.y), wm = ss(.3, .95, -d.y);
+      c.add(blue.clone().multiplyScalar(wb * .95)).add(green.clone().multiplyScalar(wg * .9)).add(pink.clone().multiplyScalar(wp * 1.05)).add(mag.clone().multiplyScalar(wm * .8));
+      C[i * 3] = c.r; C[i * 3 + 1] = c.g; C[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(C, 3)); s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  }
   else if (key === 'steel') { s.background = new THREE.Color('#3a3a3a'); add(9, 6, [0, 7, 1], '#ffffff', 2.6); add(1.1, 11, [-6, 0, 2], '#ffffff', 5); add(1.1, 11, [6, 0, -1], '#ffffff', 3.2); add(.6, 9, [2, 0, 6.5], '#ffffff', 3); add(12, 12, [0, -7, 0], '#141414', 1); add(6, 6, [0, 1, -7], '#6a6a6a', 1); add(3, 3, [-4, -3, 5], '#9a9a9a', 1); }
   else if (key === 'resin') { s.background = new THREE.Color('#8a8c8b'); add(10, 10, [0, 7, 1], '#ffffff', 2.4); add(6, 6, [-6, 2, 4], '#ffffff', 1.6); add(6, 6, [6, 0, 3], '#ffffff', .8); add(14, 14, [0, -6, 0], '#8a8c8b', 1); add(10, 10, [0, 0, -7], '#9a9c9b', 1); }
   else { s.background = new THREE.Color('#eef1fb'); add(10, 10, [0, 7, 0], '#ffffff', 2.5); add(10, 10, [0, 0, 7], '#ffffff', 1.5); }
@@ -677,6 +694,7 @@ const TEMPLATES = {
   'Chrome flames': { style: 'flames', objs: [T('flames', 'chrome', 2.5, [-.3, -.3, 0], { seed: .3, amount: .8, anim: 'sway' }), T('flames', 'chrome', 1.5, [1.7, 1.3, -.6], { seed: .71, amount: .6, rot: [0, 0, -25], anim: 'sway' })] },
   'Neon slime': { style: 'slime', objs: [T('capsule', 'neon', 2.3, [0, 0, 0], { amount: .45, rot: [0, 0, -35], anim: 'sway' })] },
   'Prism band': { style: 'prism', objs: [T('pipe', 'prism', 1.9, [0, 0, 0], { amount: .2, thick: .58, rot: [62, -28, 18], anim: 'wobble', fx: .7 })] },
+  'Candy heart': { style: 'candy', objs: [T('heart', 'chrome', 2.1, [0, 0, 0], { thick: .5, fx: 0, rot: [-12, 0, 0], anim: 'turn' })] },
   'Steel screw': { style: 'steel', objs: [T('screw', 'steel', 2.3, [0, 0, 0], { amount: .5, thick: .5, rot: [-18, 0, 12], anim: 'turn' })] },
   'Holo nut': { style: 'holo', objs: [T('nut', 'holo', 1.7, [0, .1, 0], { amount: .45, thick: .45, rot: [-22, 50, 6], anim: 'sway' })] },
   'Frosted trio': { style: 'resin', objs: [T('asterisk', 'resin', 1.55, [-1.2, .55, -.6], { color: '#ff3a1e', amount: .6, rot: [-10, 25, 0], anim: 'sway', fx: .25 }), T('capsule', 'resin', 1.4, [1.35, .6, -1.2], { color: '#ffd41a', amount: .35, anim: 'float', fx: .95 }), T('pipe', 'resin', .95, [.35, -.95, .6], { color: '#8a2bff', amount: .55, thick: .45, rot: [8, -35, 0], anim: 'float', fx: .1 })] },
@@ -1081,7 +1099,7 @@ $('styles').addEventListener('click', e => {
   const f = STYLES[S.style].fin; S.objects.forEach((o, i) => { if (o.finish === f) return; o.finish = f; o.fx = FIN[f].fx ?? .5; o.color = f === 'fur' ? FUR_COLS[i % FUR_COLS.length] : f === 'resin' ? RESIN_COLS[i % RESIN_COLS.length] : FIN[f].color; });
   rebuildAll(); commit();
 });
-const TPL_SW = { 'Glass trio': '#3a3a3e', 'Iridescent scatter': 'linear-gradient(135deg,#ff4fd8,#3be6ff,#ffd84a)', 'Lavender pile': 'linear-gradient(135deg,#c9b9ff,#6a66d6)', 'Chrome spirals': 'linear-gradient(135deg,#dfe6ff,#4b5a8a)', 'Fluffy party': 'linear-gradient(135deg,#ff6a1f,#ff6ad5,#7ee03a)', 'Prism band': 'conic-gradient(#ff2030,#ffe820,#30ff60,#20d0ff,#b030ff,#ff2030)', 'Holo nut': 'linear-gradient(135deg,#ff6b8a,#ffd27a,#7dffb0,#7ab8ff)', 'Frosted trio': 'linear-gradient(135deg,#ff5a3a,#ffd41a 50%,#9a4cff)', 'Stone relics': 'linear-gradient(135deg,#c4c1ba 50%,#d9c83a 50%)', 'Stone medallion': 'linear-gradient(135deg,#c4c1ba 50%,#3db83a 50%)', 'Stone crescent': 'linear-gradient(135deg,#c4c1ba 50%,#5b48c8 50%)', 'Chrome thorns': 'linear-gradient(135deg,#e8eeff,#ff9ad8 40%,#3f6ed8 60%)', 'Chrome flames': 'linear-gradient(135deg,#9fd8ff,#c0581a 50%,#f2121c 60%)', 'Neon slime': 'linear-gradient(135deg,#e8e4f4,#3dff6e 40%,#10285e 60%)' };
+const TPL_SW = { 'Candy heart': 'conic-gradient(#ff2a8c,#25e05a,#1f6cff,#ff2a8c)', 'Glass trio': '#3a3a3e', 'Iridescent scatter': 'linear-gradient(135deg,#ff4fd8,#3be6ff,#ffd84a)', 'Lavender pile': 'linear-gradient(135deg,#c9b9ff,#6a66d6)', 'Chrome spirals': 'linear-gradient(135deg,#dfe6ff,#4b5a8a)', 'Fluffy party': 'linear-gradient(135deg,#ff6a1f,#ff6ad5,#7ee03a)', 'Prism band': 'conic-gradient(#ff2030,#ffe820,#30ff60,#20d0ff,#b030ff,#ff2030)', 'Holo nut': 'linear-gradient(135deg,#ff6b8a,#ffd27a,#7dffb0,#7ab8ff)', 'Frosted trio': 'linear-gradient(135deg,#ff5a3a,#ffd41a 50%,#9a4cff)', 'Stone relics': 'linear-gradient(135deg,#c4c1ba 50%,#d9c83a 50%)', 'Stone medallion': 'linear-gradient(135deg,#c4c1ba 50%,#3db83a 50%)', 'Stone crescent': 'linear-gradient(135deg,#c4c1ba 50%,#5b48c8 50%)', 'Chrome thorns': 'linear-gradient(135deg,#e8eeff,#ff9ad8 40%,#3f6ed8 60%)', 'Chrome flames': 'linear-gradient(135deg,#9fd8ff,#c0581a 50%,#f2121c 60%)', 'Neon slime': 'linear-gradient(135deg,#e8e4f4,#3dff6e 40%,#10285e 60%)' };
 $('tpls').innerHTML = Object.keys(TEMPLATES).map(n => `<button data-t="${esc(n)}"><i style="background:${TPL_SW[n]}"></i>${esc(n)}</button>`).join('');
 $('tpls').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { loadTemplate(b.dataset.t); status('Loaded the ' + b.dataset.t + ' template.'); } });
 /* ---- uploaded 3D models: GLB / GLTF / OBJ / STL / PLY / FBX, kept in this browser's IndexedDB ---- */
