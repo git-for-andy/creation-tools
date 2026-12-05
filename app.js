@@ -683,11 +683,11 @@ function newObj(p = {}) {
 }
 const T = (shape, finish, size, pos, extra = {}) => ({ shape, finish, size, pos, ...extra });
 const TEMPLATES = {
-  'Glass trio': { style: 'glass', objs: [T('scribble', 'glass', 1.35, [-2.6, 0, 0], { amount: .9, thick: .25, seed: .31, anim: 'spin', rot: [10, 0, 0] }), T('sphere', 'glass', 1.15, [0, 0, 0], { anim: 'none' }), T('blob', 'glass', .55, [0, 0, 0], { amount: .7, anim: 'tumble', fx: .8 }), T('ring', 'glass', 1.25, [2.6, 0, 0], { thick: .35, rot: [70, 0, 20], anim: 'spin', axis: 'x' }), T('ring', 'glass', .85, [2.6, 0, 0], { thick: .35, rot: [20, 60, 0], anim: 'spin', axis: 'z' }), T('ring', 'glass', .5, [2.6, 0, 0], { thick: .4, rot: [0, 30, 60], anim: 'spin' })] },
-  'Iridescent scatter': { style: 'irid', objs: [T('spiky', 'irid', 1.25, [-1.6, 1.25, -.5], { amount: .55, thick: .3, anim: 'spin' }), T('cube', 'irid', 1.0, [2.3, 1.25, 0], { amount: .55, rot: [25, 40, 10], anim: 'tumble' }), T('blob', 'irid', 1.25, [-2.4, -1.35, 0], { amount: .7, anim: 'float' }), T('cone', 'irid', .8, [.3, -1.5, .3], { amount: .2, rot: [30, 0, -40], anim: 'wobble' }), T('blob', 'irid', 1.1, [2.4, -1.4, -.3], { amount: .15, anim: 'float' }), T('ring', 'irid', .38, [.5, -.1, .8], { thick: .5, rot: [60, 0, 0], anim: 'spin', axis: 'x', speed: 2 }), T('squiggle', 'irid', .6, [2.8, .1, .5], { thick: .4, anim: 'wobble' }), T('sphere', 'irid', .22, [-.5, .3, .6], { anim: 'orbit' })] },
-  'Lavender pile': { style: 'lavender', objs: [T('squiggle', 'lavender', 1.5, [.9, .7, -.4], { thick: .7, amount: .4, rot: [0, 10, -20], anim: 'float' }), T('donut', 'lavender', 1.1, [-.7, .35, .1], { color: '#a9b8ff', rot: [-20, 30, 0], anim: 'float' }), T('sphere', 'lavender', .62, [1.0, .1, .6], { color: '#b9a2ff', anim: 'float' }), T('arc', 'lavender', .9, [2.1, -1.0, 0], { color: '#ffe2c4', thick: .6, rot: [0, 20, 0], anim: 'wobble' }), T('knot', 'gold', 1.0, [-.6, -1.0, .3], { amount: 0, thick: .55, anim: 'spin' }), T('vase', 'pearl', .95, [-2.2, .7, -.3], { anim: 'float' }), T('blob', 'speckle', .6, [.2, 1.7, -.6], { amount: .3, anim: 'tumble' }), T('gem', 'speckle', .5, [-1.8, -1.5, .4], { color: '#8d86ff', anim: 'tumble' }), T('coil', 'lavender', .85, [2.3, 1.3, -.3], { color: '#ffb3e6', thick: .5, amount: .3, rot: [0, 0, 70], anim: 'spin' })] },
+  'Glass scribble': { style: 'glass', objs: [T('scribble', 'glass', 1.35, [-2.6, 0, 0], { amount: .9, thick: .25, seed: .31, anim: 'spin', rot: [10, 0, 0] }), T('sphere', 'glass', 1.15, [0, 0, 0], { anim: 'none' }), T('blob', 'glass', .55, [0, 0, 0], { amount: .7, anim: 'tumble', fx: .8 }), T('ring', 'glass', 1.25, [2.6, 0, 0], { thick: .35, rot: [70, 0, 20], anim: 'spin', axis: 'x' }), T('ring', 'glass', .85, [2.6, 0, 0], { thick: .35, rot: [20, 60, 0], anim: 'spin', axis: 'z' }), T('ring', 'glass', .5, [2.6, 0, 0], { thick: .4, rot: [0, 30, 60], anim: 'spin' })] },
+  'Iridescent spikes': { style: 'irid', objs: [T('spiky', 'irid', 1.25, [-1.6, 1.25, -.5], { amount: .55, thick: .3, anim: 'spin' }), T('cube', 'irid', 1.0, [2.3, 1.25, 0], { amount: .55, rot: [25, 40, 10], anim: 'tumble' }), T('blob', 'irid', 1.25, [-2.4, -1.35, 0], { amount: .7, anim: 'float' }), T('cone', 'irid', .8, [.3, -1.5, .3], { amount: .2, rot: [30, 0, -40], anim: 'wobble' }), T('blob', 'irid', 1.1, [2.4, -1.4, -.3], { amount: .15, anim: 'float' }), T('ring', 'irid', .38, [.5, -.1, .8], { thick: .5, rot: [60, 0, 0], anim: 'spin', axis: 'x', speed: 2 }), T('squiggle', 'irid', .6, [2.8, .1, .5], { thick: .4, anim: 'wobble' }), T('sphere', 'irid', .22, [-.5, .3, .6], { anim: 'orbit' })] },
+  'Lavender squiggle': { style: 'lavender', objs: [T('squiggle', 'lavender', 1.5, [.9, .7, -.4], { thick: .7, amount: .4, rot: [0, 10, -20], anim: 'float' }), T('donut', 'lavender', 1.1, [-.7, .35, .1], { color: '#a9b8ff', rot: [-20, 30, 0], anim: 'float' }), T('sphere', 'lavender', .62, [1.0, .1, .6], { color: '#b9a2ff', anim: 'float' }), T('arc', 'lavender', .9, [2.1, -1.0, 0], { color: '#ffe2c4', thick: .6, rot: [0, 20, 0], anim: 'wobble' }), T('knot', 'gold', 1.0, [-.6, -1.0, .3], { amount: 0, thick: .55, anim: 'spin' }), T('vase', 'pearl', .95, [-2.2, .7, -.3], { anim: 'float' }), T('blob', 'speckle', .6, [.2, 1.7, -.6], { amount: .3, anim: 'tumble' }), T('gem', 'speckle', .5, [-1.8, -1.5, .4], { color: '#8d86ff', anim: 'tumble' }), T('coil', 'lavender', .85, [2.3, 1.3, -.3], { color: '#ffb3e6', thick: .5, amount: .3, rot: [0, 0, 70], anim: 'spin' })] },
   'Chrome spirals': { style: 'chrome', objs: [T('coil', 'satin', 1.45, [-1.8, .6, 0], { amount: .5, thick: .45, rot: [60, 0, 20], anim: 'spin' }), T('spiral', 'satin', 1.3, [1.7, 1.1, -.4], { color: '#d6d8de', amount: .6, thick: .3, rot: [70, 0, 0], anim: 'wobble' }), T('scribble', 'satin', 1.4, [.8, -1.1, 0], { thick: .4, amount: .5, seed: .77, anim: 'tumble' }), T('squiggle', 'pearl', 1.5, [0, .1, .4], { thick: .55, rot: [0, 0, 35], anim: 'float' }), T('infinity', 'satin', .85, [-2.0, -1.4, 0], { color: '#d6d8de', thick: .25, anim: 'spin', axis: 'z' }), T('ring', 'satin', .9, [2.4, -1.3, 0], { color: '#d6d8de', thick: .12, rot: [60, 20, 0], anim: 'spin', axis: 'x' })] },
-  'Stone relics': { style: 'rock', objs: [T('tablet', 'stone', 1.25, [0, -.55, 0], { amount: .4, anim: 'sway', phase: 0, rot: [0, -8, 0] }), T('sunburst', 'stone', .95, [0, 1.15, -.35], { amount: .45, anim: 'sway', phase: 0, rot: [0, -8, 0] }), T('tablet', 'stone', .95, [-1.75, -.6, -.5], { amount: .2, thick: .6, seed: .2, anim: 'sway', phase: 0, rot: [0, 18, 0] }), T('sunburst', 'stone', .75, [-1.75, .8, -.75], { amount: .2, thick: .7, anim: 'sway', phase: 0, rot: [0, 18, 0] }), T('tablet', 'stone', .95, [1.75, -.6, -.5], { amount: .7, seed: .8, anim: 'sway', phase: 0, rot: [0, -28, 0] }), T('sunburst', 'stone', .75, [1.75, .8, -.75], { amount: .7, thick: .4, anim: 'sway', phase: 0, rot: [0, -28, 0] })] },
+  'Stone tablet': { style: 'rock', objs: [T('tablet', 'stone', 1.25, [0, -.55, 0], { amount: .4, anim: 'sway', phase: 0, rot: [0, -8, 0] }), T('sunburst', 'stone', .95, [0, 1.15, -.35], { amount: .45, anim: 'sway', phase: 0, rot: [0, -8, 0] }), T('tablet', 'stone', .95, [-1.75, -.6, -.5], { amount: .2, thick: .6, seed: .2, anim: 'sway', phase: 0, rot: [0, 18, 0] }), T('sunburst', 'stone', .75, [-1.75, .8, -.75], { amount: .2, thick: .7, anim: 'sway', phase: 0, rot: [0, 18, 0] }), T('tablet', 'stone', .95, [1.75, -.6, -.5], { amount: .7, seed: .8, anim: 'sway', phase: 0, rot: [0, -28, 0] }), T('sunburst', 'stone', .75, [1.75, .8, -.75], { amount: .7, thick: .4, anim: 'sway', phase: 0, rot: [0, -28, 0] })] },
   'Stone medallion': { style: 'rock', bg: ['solid', '#3db83a'], objs: [T('medallion', 'stone', 1.75, [0, 0, 0], { seed: .31, anim: 'sway', phase: 0 })] },
   'Stone crescent': { style: 'rock', bg: ['solid', '#5b48c8'], objs: [T('crescent', 'stone', 1.25, [0, .45, 0], { amount: .5, anim: 'sway', phase: 0 }), T('sunburst', 'stone', 1.0, [0, -1.3, -.3], { amount: .15, thick: .45, anim: 'sway', phase: 0 })] },
   'Chrome thorns': { style: 'thorns', objs: [T('thorns', 'chrome', 2.0, [-1.5, 1.2, 0], { seed: .21, amount: .7, anim: 'float' }), T('thorns', 'chrome', 1.9, [1.7, 1.0, -.3], { seed: .63, amount: .7, anim: 'float' }), T('thorns', 'chrome', 1.95, [-1.3, -1.6, .2], { seed: .37, amount: .7, anim: 'float' }), T('thorns', 'chrome', 1.8, [1.8, -1.6, 0], { seed: .88, amount: .7, anim: 'float' })] },
@@ -697,8 +697,8 @@ const TEMPLATES = {
   'Candy heart': { style: 'candy', objs: [T('heart', 'chrome', 2.1, [0, 0, 0], { thick: .5, fx: 0, rot: [-12, 0, 0], anim: 'turn' })] },
   'Steel screw': { style: 'steel', objs: [T('screw', 'steel', 2.3, [0, 0, 0], { amount: .5, thick: .5, rot: [-18, 0, 12], anim: 'turn' })] },
   'Holo nut': { style: 'holo', objs: [T('nut', 'holo', 1.7, [0, .1, 0], { amount: .45, thick: .45, rot: [-22, 50, 6], anim: 'sway' })] },
-  'Frosted trio': { style: 'resin', objs: [T('asterisk', 'resin', 1.55, [-1.2, .55, -.6], { color: '#ff3a1e', amount: .6, rot: [-10, 25, 0], anim: 'sway', fx: .25 }), T('capsule', 'resin', 1.4, [1.35, .6, -1.2], { color: '#ffd41a', amount: .35, anim: 'float', fx: .95 }), T('pipe', 'resin', .95, [.35, -.95, .6], { color: '#8a2bff', amount: .55, thick: .45, rot: [8, -35, 0], anim: 'float', fx: .1 })] },
-  'Fluffy party': { style: 'fluffy', objs: [T('blob', 'fur', 1.0, [-1.8, 1.1, 0], { color: '#ffb21a', amount: .6, anim: 'float' }), T('donut', 'fur', .9, [2.0, -1.2, 0], { color: '#7ee03a', rot: [50, 0, 0], anim: 'spin', axis: 'z' }), T('flower', 'fur', .95, [2.1, 1.1, 0], { color: '#ff9a1a', rot: [70, 0, 0], anim: 'spin', axis: 'z' }), T('cross', 'fur', .6, [-.3, 1.8, 0], { color: '#ff3d3d', thick: .8, rot: [10, 20, 30], anim: 'wobble' }), T('sphere', 'fur', .6, [.1, -.1, .4], { color: '#5a2bff', anim: 'pulse' }), T('cage', 'fur', .95, [-2.1, -1.2, 0], { color: '#a23bff', amount: .25, thick: .6, anim: 'tumble' }), T('ring', 'fur', .75, [.6, 1.4, -.5], { color: '#ff6ad5', thick: .5, rot: [-30, 40, 0], anim: 'float' }), T('jack', 'fur', .55, [-.4, -1.6, .3], { color: '#3fd8d0', anim: 'tumble' })] },
+  'Frosted asterisk': { style: 'resin', objs: [T('asterisk', 'resin', 1.55, [-1.2, .55, -.6], { color: '#ff3a1e', amount: .6, rot: [-10, 25, 0], anim: 'sway', fx: .25 }), T('capsule', 'resin', 1.4, [1.35, .6, -1.2], { color: '#ffd41a', amount: .35, anim: 'float', fx: .95 }), T('pipe', 'resin', .95, [.35, -.95, .6], { color: '#8a2bff', amount: .55, thick: .45, rot: [8, -35, 0], anim: 'float', fx: .1 })] },
+  'Fluffy blob': { style: 'fluffy', objs: [T('blob', 'fur', 1.0, [-1.8, 1.1, 0], { color: '#ffb21a', amount: .6, anim: 'float' }), T('donut', 'fur', .9, [2.0, -1.2, 0], { color: '#7ee03a', rot: [50, 0, 0], anim: 'spin', axis: 'z' }), T('flower', 'fur', .95, [2.1, 1.1, 0], { color: '#ff9a1a', rot: [70, 0, 0], anim: 'spin', axis: 'z' }), T('cross', 'fur', .6, [-.3, 1.8, 0], { color: '#ff3d3d', thick: .8, rot: [10, 20, 30], anim: 'wobble' }), T('sphere', 'fur', .6, [.1, -.1, .4], { color: '#5a2bff', anim: 'pulse' }), T('cage', 'fur', .95, [-2.1, -1.2, 0], { color: '#a23bff', amount: .25, thick: .6, anim: 'tumble' }), T('ring', 'fur', .75, [.6, 1.4, -.5], { color: '#ff6ad5', thick: .5, rot: [-30, 40, 0], anim: 'float' }), T('jack', 'fur', .55, [-.4, -1.6, .3], { color: '#3fd8d0', anim: 'tumble' })] },
 };
 
 const DEF_SCENE = () => ({ style: 'irid', fmt: '1080x1080', loop: 16, rate: 1, fill: .9, autofit: true, look: 'sharp', dot: 1.6, spinDir: 1, turns: 1, tilt: 13, orbit: 0, exposure: STYLES.irid.exposure, grain: STYLES.irid.grain, vig: STYLES.irid.vig, sparkles: false, envI: 1, envRot: 0, key: 0, keyEl: 45, shadows: false, glow: 0, glowThr: .85, glowR: .4, gsize: 1, gcol: false, floor: 'none', floorOp: .45, floorY: -1.9, bgMode: 'style', bg1: '#d9c83a', bg2: '#3f6ed8', bg3: '#8fd0f5', objects: [] });
@@ -946,6 +946,9 @@ function applyEnv() {
   if (envKey !== S.style) { if (envTex) envTex.dispose(); const es = envScene(S.style); envTex = pmrem.fromScene(es, .03).texture; scene.environment = envTex; envKey = S.style; }
   if (bgTex) bgTex.dispose(); const sp = bgSpec(); bgTex = bgTexture(sp); scene.background = bgTex;
   document.body.style.background = sp[0] === 'solid' ? sp[1] : sp[0] === 'linear' ? `linear-gradient(${sp.slice(1).filter(Boolean).join(',')})` : sp[0] === 'radial' ? `radial-gradient(circle at 50% 45%,${sp[1]},${sp[2]} 75%)` : sp[0] === 'glow' ? `linear-gradient(${sp[1]} 62%,${sp[2]})` : 'linear-gradient(#0b0820,#22103f)';
+  // the FORME title sits on the page background: dark text when that background is light
+  const hex = sp.slice(1).filter(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)), lum = c => { const n = parseInt(c.slice(1), 16); return (.2126 * (n >> 16) + .7152 * (n >> 8 & 255) + .0722 * (n & 255)) / 255; };
+  document.body.classList.toggle('lightbg', hex.length > 0 && hex.reduce((s, c) => s + lum(c), 0) / hex.length > .6);
 }
 
 /* =================== animation =================== */
@@ -1099,7 +1102,7 @@ $('styles').addEventListener('click', e => {
   const f = STYLES[S.style].fin; S.objects.forEach((o, i) => { if (o.finish === f) return; o.finish = f; o.fx = FIN[f].fx ?? .5; o.color = f === 'fur' ? FUR_COLS[i % FUR_COLS.length] : f === 'resin' ? RESIN_COLS[i % RESIN_COLS.length] : FIN[f].color; });
   rebuildAll(); commit();
 });
-const TPL_SW = { 'Candy heart': 'conic-gradient(#ff2a8c,#25e05a,#1f6cff,#ff2a8c)', 'Glass trio': '#3a3a3e', 'Iridescent scatter': 'linear-gradient(135deg,#ff4fd8,#3be6ff,#ffd84a)', 'Lavender pile': 'linear-gradient(135deg,#c9b9ff,#6a66d6)', 'Chrome spirals': 'linear-gradient(135deg,#dfe6ff,#4b5a8a)', 'Fluffy party': 'linear-gradient(135deg,#ff6a1f,#ff6ad5,#7ee03a)', 'Prism band': 'conic-gradient(#ff2030,#ffe820,#30ff60,#20d0ff,#b030ff,#ff2030)', 'Holo nut': 'linear-gradient(135deg,#ff6b8a,#ffd27a,#7dffb0,#7ab8ff)', 'Frosted trio': 'linear-gradient(135deg,#ff5a3a,#ffd41a 50%,#9a4cff)', 'Stone relics': 'linear-gradient(135deg,#c4c1ba 50%,#d9c83a 50%)', 'Stone medallion': 'linear-gradient(135deg,#c4c1ba 50%,#3db83a 50%)', 'Stone crescent': 'linear-gradient(135deg,#c4c1ba 50%,#5b48c8 50%)', 'Chrome thorns': 'linear-gradient(135deg,#e8eeff,#ff9ad8 40%,#3f6ed8 60%)', 'Chrome flames': 'linear-gradient(135deg,#9fd8ff,#c0581a 50%,#f2121c 60%)', 'Neon slime': 'linear-gradient(135deg,#e8e4f4,#3dff6e 40%,#10285e 60%)' };
+const TPL_SW = { 'Candy heart': 'conic-gradient(#ff2a8c,#25e05a,#1f6cff,#ff2a8c)', 'Glass scribble': '#3a3a3e', 'Iridescent spikes': 'linear-gradient(135deg,#ff4fd8,#3be6ff,#ffd84a)', 'Lavender squiggle': 'linear-gradient(135deg,#c9b9ff,#6a66d6)', 'Chrome spirals': 'linear-gradient(135deg,#dfe6ff,#4b5a8a)', 'Fluffy blob': 'linear-gradient(135deg,#ff6a1f,#ff6ad5,#7ee03a)', 'Prism band': 'conic-gradient(#ff2030,#ffe820,#30ff60,#20d0ff,#b030ff,#ff2030)', 'Holo nut': 'linear-gradient(135deg,#ff6b8a,#ffd27a,#7dffb0,#7ab8ff)', 'Frosted asterisk': 'linear-gradient(135deg,#ff5a3a,#ffd41a 50%,#9a4cff)', 'Stone tablet': 'linear-gradient(135deg,#c4c1ba 50%,#d9c83a 50%)', 'Stone medallion': 'linear-gradient(135deg,#c4c1ba 50%,#3db83a 50%)', 'Stone crescent': 'linear-gradient(135deg,#c4c1ba 50%,#5b48c8 50%)', 'Chrome thorns': 'linear-gradient(135deg,#e8eeff,#ff9ad8 40%,#3f6ed8 60%)', 'Chrome flames': 'linear-gradient(135deg,#9fd8ff,#c0581a 50%,#f2121c 60%)', 'Neon slime': 'linear-gradient(135deg,#e8e4f4,#3dff6e 40%,#10285e 60%)' };
 $('tpls').innerHTML = Object.keys(TEMPLATES).map(n => `<button data-t="${esc(n)}"><i style="background:${TPL_SW[n]}"></i>${esc(n)}</button>`).join('');
 $('tpls').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { loadTemplate(b.dataset.t); status('Loaded the ' + b.dataset.t + ' template.'); } });
 /* ---- uploaded 3D models: GLB / GLTF / OBJ / STL / PLY / FBX, kept in this browser's IndexedDB ---- */
@@ -1137,7 +1140,7 @@ async function addModelFiles(list) {
     registerModel(rec); try { await idbDo('readwrite', st => st.put(rec)); } catch (e) { }
     renderLib(); makeThumbs([rec.id]); renderEditor();
     const made = addObjects([{ shape: rec.id, rot: [0, 0, 0] }]);
-    status(`Added ${rec.name} (${Math.round(m.tris).toLocaleString()} triangles) to your shape library${made.length ? '' : '. The canvas is full, so delete an object to place it'}.`);
+    status(`Added ${rec.name} (${Math.round(m.tris).toLocaleString()} triangles) to your shape library.`);
   } catch (e) { status('Could not load that model: ' + (e && e.message ? e.message : 'unknown error')); }
 }
 async function deleteModel(id) {
@@ -1168,7 +1171,7 @@ $('modelFile').addEventListener('change', e => { addModelFiles(e.target.files); 
 document.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === 'file')) e.preventDefault(); });
 document.addEventListener('drop', e => { const fs = [...(e.dataTransfer?.files || [])]; if (fs.some(f => MODEL_EXT.test(f.name))) { e.preventDefault(); addModelFiles(fs); } });
 renderLib();
-const EXAMPLES = ['prism acrylic ring', 'holo frosted glass hex nut', 'red frosted resin gear and a purple resin pipe', 'carved stone tablet with a sunburst', 'liquid chrome flames', 'two chrome thorn webs', 'neon slime web', 'three fluffy pink donuts', 'a spinning glass knot', 'iridescent spiky ball and a holographic cube', 'big chrome coil, floating', 'lavender squiggle with a gold ring', 'two speckled gems tumbling'];
+const EXAMPLES = ['prism acrylic ring', 'holo frosted glass hex nut', 'red frosted resin gear', 'carved stone tablet', 'liquid chrome flames', 'chrome thorn web', 'neon slime web', 'fluffy pink donut', 'a spinning glass knot', 'iridescent spiky ball', 'big chrome coil, floating', 'lavender squiggle', 'speckled gem, tumbling'];
 $('examples').innerHTML = EXAMPLES.map(x => `<button data-x="${esc(x)}">${esc(x)}</button>`).join('');
 $('examples').addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (b) { $('prompt').value = b.dataset.x; $('prompt').focus(); } });
 
@@ -1321,7 +1324,7 @@ function addObjects(list, replace) {
   // one shape at a time: a new shape replaces the current one, keeping its finish unless the prompt names one
   if (S.objects.length && list.length) { const cur = S.objects[0]; list = [{ finish: cur.finish, color: cur.color, fx: cur.fx, ...list[0] }]; S.objects = []; sel = null; }
   const room = MAX_OBJ - S.objects.length;
-  if (room <= 0) { status(`The canvas holds ${MAX_OBJ} objects. Delete one to add another.`); return []; }
+  if (room <= 0) { status('Could not place that shape.'); return []; }
   if (list.length > room) status('Forme shows one shape at a time, so I used the first one.');
   list = list.slice(0, room);
   const n = list.length, sizeK = 1, pos = !S.objects.length ? LAYOUT[n] : placeNew(n, S.objects);
@@ -1349,15 +1352,15 @@ Request: ${text.slice(0, 600)}`;
   });
 }
 async function runPrompt(replace) {
-  const text = $('prompt').value.trim(); const msg = $('pmsg'); if (!text) { msg.textContent = 'Type what you want first, for example "two glass rings and a fluffy star".'; return; }
+  const text = $('prompt').value.trim(); const msg = $('pmsg'); if (!text) { msg.textContent = 'Type what you want first, for example "a fluffy orange star".'; return; }
   if ($('useAI').checked && sampleFn) {
     msg.textContent = 'Asking Claude…'; $('create').disabled = $('createNew').disabled = true;
-    try { const objs = await aiParse(text); if (objs.length) { const m = addObjects(objs, replace); if (m.length) msg.textContent = `Claude made ${m.length} object${m.length > 1 ? 's' : ''}.`; else msg.textContent = `The canvas already has ${MAX_OBJ} objects. Use Replace scene or delete one.`; return; } msg.textContent = 'Claude did not return any shapes I can draw, so I read the prompt myself.'; }
+    try { const objs = await aiParse(text); if (objs.length) { const m = addObjects(objs, replace); msg.textContent = m.length ? 'Claude made your shape.' : 'Could not place that shape.'; return; } msg.textContent = 'Claude did not return any shapes I can draw, so I read the prompt myself.'; }
     catch (e) { msg.textContent = e && e.code === 'not_granted' ? 'Claude was not allowed for this page, so I read the prompt myself.' : 'Claude could not answer just now, so I read the prompt myself.'; if (e && (e.code === 'not_granted' || e.code === 'sampling_disabled')) { $('aiWrap').hidden = true; $('useAI').checked = false; } }
     finally { $('create').disabled = $('createNew').disabled = false; }
   }
   const { objs, mods } = parsePrompt(text);
-  if (objs.length) { const m = addObjects(objs, replace); msg.textContent = m.length ? `Made ${m.length} object${m.length > 1 ? 's' : ''}: ${[...new Set(m.map(o => SH[o.shape].name.toLowerCase()))].join(', ')}.` : `The canvas already has ${MAX_OBJ} objects. Use Replace scene or delete one.`; return; }
+  if (objs.length) { const m = addObjects(objs, replace); msg.textContent = m.length ? `Made a ${SH[m[0].shape].name.toLowerCase()}.` : 'Could not place that shape.'; return; }
   const o = S.objects.find(x => x.id === sel);
   if (mods && Object.keys(mods).length && o) { if (mods.finish && !mods.color) mods.color = mods.finish === 'fur' ? FUR_COLS[Math.random() * FUR_COLS.length | 0] : FIN[mods.finish].color; Object.assign(o, mods); buildVisual(o); renderEditor(); renderList(); commit(); msg.textContent = 'Updated the selected object.'; return; }
   msg.textContent = 'I could not find a shape in that. Try words like ring, knot, coil, blob, cube, star, spiral or donut' + (sampleFn ? ', or tick "Let Claude read the prompt".' : '.');
@@ -1403,10 +1406,14 @@ async function offerFile(blob, name) {
   if (!window.claude) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); status('Downloaded ' + name); return; }
   status('Saving files is not available in this view. Open the artifact on claude.ai to save.');
 }
+function busy(b, on, label) { if (on) { b.dataset.label ??= b.textContent; b.textContent = label; b.classList.add('busy'); b.setAttribute('aria-busy', 'true'); } else { b.textContent = b.dataset.label; b.classList.remove('busy'); b.removeAttribute('aria-busy'); b.style.removeProperty('--p'); } }
 $('png').onclick = () => {
+  if ($('png').classList.contains('busy')) return; busy($('png'), true, 'Saving…'); $('png').disabled = true; status('Rendering the image…');
+  requestAnimationFrame(() => setTimeout(() => {
   const [fw, fh] = fmtSize(), mx = Math.min(8192, renderer.capabilities.maxTextureSize || 8192), k = Math.min(+$('pngScale').value, mx / Math.max(fw, fh)); override = [Math.round(fw * k), Math.round(fh * k)]; sizeRenderer();
   draw(t, { transparent: !$('incBg').checked });
-  canvas.toBlob(b => { override = null; offer(b, `forme-${Math.round(fw * k)}x${Math.round(fh * k)}${!$('incBg').checked ? '-transparent' : ''}.png`); }, 'image/png');
+  canvas.toBlob(b => { override = null; busy($('png'), false); $('png').disabled = false; if (!b) { status('Could not render the image. Try a smaller size.'); return; } offer(b, `forme-${Math.round(fw * k)}x${Math.round(fh * k)}${!$('incBg').checked ? '-transparent' : ''}.png`); }, 'image/png');
+  }, 30));
 };
 $('vid').onclick = () => {
   if (rec) return; if (!window.MediaRecorder || !canvas.captureStream) { status('Video recording is not supported in this browser.'); return; }
@@ -1416,9 +1423,9 @@ $('vid').onclick = () => {
   override = fmtSize(); sizeRenderer();
   const chunks = []; rec = new MediaRecorder(canvas.captureStream(30), { mimeType: mime || undefined, videoBitsPerSecond: 18e6 });
   rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-  rec.onstop = () => { const b = new Blob(chunks, { type: mime || 'video/webm' }); rec = null; recRate = 1; override = null; $('vid').disabled = $('rlen').disabled = $('png').disabled = false; offer(b, `forme-${sel_ === 'loop' ? 'loop' : sel_ + 's'}.${ext}`); };
-  $('vid').disabled = $('rlen').disabled = $('png').disabled = true; t = 0; recT0 = performance.now(); rec.start(250);
-  const iv = setInterval(() => { const e = (performance.now() - recT0) / 1000; status(`Recording ${e.toFixed(1)} / ${dur.toFixed(1)} s`); if (e >= dur) { clearInterval(iv); rec.stop(); } }, 100);
+  rec.onstop = () => { const b = new Blob(chunks, { type: mime || 'video/webm' }); rec = null; recRate = 1; override = null; $('vid').disabled = $('rlen').disabled = $('png').disabled = false; busy($('vid'), false); offer(b, `forme-${sel_ === 'loop' ? 'loop' : sel_ + 's'}.${ext}`); };
+  $('vid').disabled = $('rlen').disabled = $('png').disabled = true; busy($('vid'), true, 'Recording…'); t = 0; recT0 = performance.now(); rec.start(250);
+  const iv = setInterval(() => { const e = (performance.now() - recT0) / 1000; status(`Recording ${e.toFixed(1)} / ${dur.toFixed(1)} s`); $('vid').textContent = `Recording… ${Math.min(e, dur).toFixed(0)} / ${dur.toFixed(0)} s`; $('vid').style.setProperty('--p', Math.min(100, e / dur * 100).toFixed(1) + '%'); if (e >= dur) { clearInterval(iv); rec.stop(); } }, 100);
 };
 
 /* =================== boot =================== */

@@ -147,6 +147,34 @@ body.nopanel #show{display:flex}
 #photoView{position:fixed;inset:0;z-index:60;background:#0b0a09;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
 #photoView p{margin:0;font-size:14px;text-align:center;color:var(--ink)}#photoView img{max-width:100%;max-height:70vh;object-fit:contain;border-radius:8px;-webkit-touch-callout:default;user-select:auto}
 #photoView button{min-height:44px;min-width:120px}
+
+/* ---- readability and targets (Material review) ---- */
+:root{--glass:rgba(24,22,21,.94)}
+.brand{transition:color .2s}
+body.lightbg .brand{color:#16141a;text-shadow:none}
+.st{background:rgba(24,22,21,.92);padding:7px 12px;border-radius:999px;text-shadow:none;width:fit-content;line-height:1.35}
+.st:empty{display:none}
+:focus-visible,.row output:focus{outline:2px solid #fff;outline-offset:2px}
+.wks:has(input:focus-visible){outline:2px solid #fff}
+details{padding:0 0 12px}
+summary{color:var(--ink);text-transform:none;letter-spacing:0;font-size:14px;font-weight:600;min-height:44px;padding:4px 0;gap:8px}
+summary::before{border-left-color:var(--ink)}
+summary:hover{color:#fff}
+.style{font-size:12px;color:#cfc8c0}
+.lib button{font-size:11px;color:#cfc8c0}
+button,select,.seg button,.pbar .seg button,.ph>button,.hist button,.tpls button,.bgp button,.row2 button,#recentre{min-height:36px}
+.chips button{min-height:36px;font-size:12px}
+.link,.link:hover{min-height:36px}
+.chk{min-height:36px;margin:6px 0;cursor:pointer}
+.chk input{width:20px;height:20px}
+.chk input:checked::after{width:10px;height:5px}
+button.busy,button.busy:disabled{opacity:1;cursor:progress;background:linear-gradient(90deg,var(--brand) var(--p,100%),var(--btn) var(--p,100%));color:#fff}
+@media (pointer:coarse){
+  button,select,.seg button,.pbar .seg button,.ph>button,.hist button,.tpls button,.bgp button,.chips button,.row2 button,.pbar #recentre,.pbar #play,.pbar button,.link,.link:hover,summary,.chk{min-height:44px}
+  .chk input{width:24px;height:24px}
+  .wks,.fillrow .wks{height:44px}
+  input[type=color]{height:44px}
+}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
@@ -163,22 +191,22 @@ body.nopanel #show{display:flex}
 <aside id="panel" class="glass" aria-label="Controls">
   <header class="ph"><b>Forme</b><span class="hist"><button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶ Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">Redo ↷</button></span><button id="hide" title="Hide the panel">Hide <kbd>H</kbd></button>
     <div class="pbar"><button id="play" class="pri" aria-pressed="false">Pause</button><span class="pl" id="speedL">Speed</span><div class="seg" id="rate" role="group" aria-label="Animation speed"><button data-r="0.25">¼×</button><button data-r="0.5">½×</button><button data-r="1">1×</button><button data-r="1.5">1½×</button><button data-r="2">2×</button></div></div>
-    <div class="pbar"><label for="fill" class="pl0">Size in frame</label><output id="fillOut"></output><button id="recentre" title="Move the objects to the middle, face them front on and fit them to the frame">Re-centre</button></div>
+    <div class="pbar"><label for="fill" class="pl0">Size in frame</label><output id="fillOut"></output><button id="recentre" title="Move the shape to the middle, face it front on and fit it to the frame">Re-centre</button></div>
     <div class="pbar fillrow"><input type="range" id="fill" min="0.4" max="1.4" step="0.01" aria-label="Size in frame"></div>
     <div class="pbar"><span class="pl0">Spin</span><div class="seg" id="spinDir" role="group" aria-label="Spin direction"><button data-v="-1" title="Spin to the left">↺ Left</button><button data-v="0">Off</button><button data-v="1" title="Spin to the right">↻ Right</button></div></div>
     <div class="pbar"><span class="pl0">Turns</span><div class="seg" id="turns" role="group" aria-label="Turns per loop"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
     <div class="pbar"><label for="tilt" class="pl0">Tilt</label><input type="range" id="tilt" min="-45" max="45" step="1"><output id="tiltOut"></output></div>
-    <label class="chk fitchk"><input type="checkbox" id="autofit"> Keep objects framed as they change</label>
+    <label class="chk fitchk"><input type="checkbox" id="autofit"> Keep the shape framed as it changes</label>
     <div class="pbar"><span class="pl0">Look</span><div class="seg" id="look" role="group" aria-label="Render look"><button data-v="sharp">Sharp</button><button data-v="lofi">Lo-fi</button><button data-v="stipple">Stipple</button><button data-v="dither">Dither</button></div></div>
     <div class="pbar" id="dotRow" hidden><label for="dot" class="pl0">Dot size</label><input type="range" id="dot" min="1" max="4" step="0.1"><output id="dotOut"></output></div>
     <p class="fitchk resn" id="resNote"></p>
   </header>
-  <p class="sub">Drag to orbit. Scroll or pinch to zoom. Click an object to select it.</p>
+  <p class="sub">Drag to orbit. Scroll or pinch to zoom.</p>
   <details><summary>Style</summary>
     <div class="styles" id="styles"></div>
   </details>
   <details><summary>Create</summary>
-    <textarea id="prompt" placeholder="e.g. three fluffy pink donuts and a spinning glass knot"></textarea>
+    <textarea id="prompt" placeholder="e.g. a fluffy pink donut, spinning slowly"></textarea>
     <div class="row2"><button id="create" class="pri">Make it</button><button id="createNew" hidden>Start new scene</button></div>
     <label class="chk" id="aiWrap" hidden><input type="checkbox" id="useAI"> Let Claude read the prompt</label>
     <div class="chips" id="examples"></div>
@@ -235,6 +263,6 @@ body.nopanel #show{display:flex}
       <div class="row2"><button id="vid">Record video</button></div>
   </details>
 </aside>
-<script type="module" src="./app.js?v=20261205h"></script>
+<script type="module" src="./app.js?v=20261205i"></script>
 </body>
 </html>
