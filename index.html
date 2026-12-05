@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Forme</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -169,20 +172,20 @@ body.nopanel #show{display:flex}
     <p class="fitchk resn" id="resNote"></p>
   </header>
   <p class="sub">Drag to orbit. Scroll or pinch to zoom. Click an object to select it.</p>
-  <details open><summary>Style</summary>
+  <details><summary>Style</summary>
     <div class="styles" id="styles"></div>
   </details>
-  <details open><summary>Create</summary>
+  <details><summary>Create</summary>
     <textarea id="prompt" placeholder="e.g. three fluffy pink donuts and a spinning glass knot"></textarea>
     <div class="row2"><button id="create" class="pri">Make it</button><button id="createNew" hidden>Start new scene</button></div>
     <label class="chk" id="aiWrap" hidden><input type="checkbox" id="useAI"> Let Claude read the prompt</label>
     <div class="chips" id="examples"></div>
     <p class="note" id="pmsg"></p>
   </details>
-  <details open><summary>Templates</summary><div class="tpls" id="tpls"></div></details>
-  <details open><summary>Shape library</summary><div class="lib" id="lib"></div><input type="file" id="modelFile" accept=".glb,.gltf,.bin,.obj,.mtl,.stl,.ply,.fbx,.png,.jpg,.jpeg,model/gltf-binary,model/gltf+json,model/stl,model/obj" multiple hidden><p class="note">Upload a GLB, GLTF, OBJ, STL, PLY or FBX file, or drop one on the page. Uploads stay in this browser.</p></details>
-  <details open><summary>Object</summary><div id="ed"></div></details>
-  <details open><summary>Background</summary>
+  <details><summary>Templates</summary><div class="tpls" id="tpls"></div></details>
+  <details><summary>Shape library</summary><div class="lib" id="lib"></div><input type="file" id="modelFile" accept=".glb,.gltf,.bin,.obj,.mtl,.stl,.ply,.fbx,.png,.jpg,.jpeg,model/gltf-binary,model/gltf+json,model/stl,model/obj" multiple hidden><p class="note">Upload a GLB, GLTF, OBJ, STL, PLY or FBX file, or drop one on the page. Uploads stay in this browser.</p></details>
+  <details><summary>Object</summary><div id="ed"></div></details>
+  <details><summary>Background</summary>
       <div class="bgp" id="bgPresets"></div>
       <div class="row full"><label for="bgMode">Type</label><select id="bgMode"><option value="style">Style default</option><option value="solid">Solid colour</option><option value="linear">Vertical gradient</option><option value="radial">Radial gradient</option><option value="glow">Colour with bottom glow</option></select></div>
       <div class="row full" id="bg1Row" hidden><label for="bg1">Colour</label><input type="color" id="bg1"></div>
@@ -211,7 +214,7 @@ body.nopanel #show{display:flex}
       <label class="chk"><input type="checkbox" id="gcol"> Colour grain</label>
       <div class="row"><label for="vig">Vignette</label><input type="range" id="vig" min="0" max="1" step="0.01"><output></output></div>
   </details>
-  <details open><summary>Framing and animation</summary>
+  <details><summary>Framing and animation</summary>
       <div class="row"><label for="loop">Loop length</label><input type="range" id="loop" min="2" max="20" step="0.5"><output></output></div>
       <div class="row"><label for="orbit">Camera orbit</label><input type="range" id="orbit" min="0" max="3" step="1"><output></output></div>
       <div class="row full"><label for="fmt">Canvas</label><select id="fmt">
@@ -222,7 +225,7 @@ body.nopanel #show{display:flex}
         <option value="1">Sharp</option><option value="0.75" selected>Balanced</option><option value="0.5">Fast</option></select></div>
       <p class="note">Spin, float and orbit speeds are counted per loop, so every recording repeats without a jump.</p>
   </details>
-  <details open><summary>Export</summary>
+  <details><summary>Export</summary>
       <div class="row full"><label for="pngScale">Size</label><select id="pngScale"><option value="1">1× canvas</option><option value="2" selected>2× canvas</option><option value="3">3× canvas</option></select></div>
       <label class="chk"><input type="checkbox" id="incBg" checked> Include background</label>
       <div class="row2"><button id="png" class="pri">Download PNG</button></div>
@@ -230,6 +233,6 @@ body.nopanel #show{display:flex}
       <div class="row2"><button id="vid">Record video</button></div>
   </details>
 </aside>
-<script type="module" src="./app.js?v=20261205e"></script>
+<script type="module" src="./app.js?v=20261205f"></script>
 </body>
 </html>
