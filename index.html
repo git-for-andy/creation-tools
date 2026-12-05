@@ -13,7 +13,7 @@
    PICTURE: the live 3D stage, filling the window, its backdrop bleeding to the edges.
    COLOUR and TYPE: smoked translucent panel, warm off-white text, pale-blue export action; JetBrains Mono throughout.
    LAYOUT: full-window stage, panel floating right (hide with H), small dock bottom-left; panel drops below the stage on phones. */
-:root{color-scheme:dark;--ink:#ece7e1;--mute:#a49d95;--line:rgba(255,255,255,.12);--line2:rgba(255,255,255,.22);--glass:rgba(30,27,25,.62);--field:rgba(255,255,255,.06);--blue:#bfe2fa;--pw:404px}
+:root{color-scheme:dark;--ink:#ece7e1;--mute:#a49d95;--line:rgba(255,255,255,.12);--line2:rgba(255,255,255,.22);--glass:rgba(30,27,25,.62);--field:rgba(255,255,255,.06);--blue:#bfe2fa;--brand:#625eff;--brand2:#7470ff;--btn:#323131;--btn2:#3d3c3b;--pw:404px}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;color:var(--ink);font:13px/1.45 "JetBrains Mono",ui-monospace,Menlo,monospace;background:#161412;overflow:hidden;transition:background .4s}
@@ -28,16 +28,19 @@ canvas#c{display:block;touch-action:none;max-width:100%;max-height:100%;border-r
 .dock{position:fixed;left:24px;bottom:20px;display:flex;gap:6px;align-items:center;padding:6px;flex-wrap:wrap;max-width:calc(100vw - var(--pw) - 48px)}
 .st{position:fixed;left:24px;bottom:72px;margin:0;color:var(--ink);font-size:12px;text-shadow:0 1px 6px rgba(0,0,0,.6);max-width:calc(100vw - var(--pw) - 48px)}
 button,select,.btn{font:500 12.5px "JetBrains Mono",monospace;min-height:34px;padding:0 12px;border-radius:7px;border:1px solid var(--line2);background:var(--field);color:var(--ink);cursor:pointer}
-button:hover{border-color:rgba(255,255,255,.4)}
+/* buttons: solid pills, dark grey; purple when selected or for the main action */
+button,.btn{border:0;border-radius:999px;background:var(--btn);padding:0 14px;transition:background-color .15s,color .15s}
+button:hover{background:var(--btn2)}
 select{padding:0 26px 0 10px;appearance:none;background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23ece7e1' stroke-width='1.3'/%3E%3C/svg%3E") no-repeat right 9px center}
 select option{background:#24211f;color:var(--ink)}
-button.pri{background:var(--blue);color:#10202c;border-color:var(--blue);font-weight:600}
-button.on{border-color:var(--ink);background:rgba(255,255,255,.1)}
+button.pri{background:var(--brand);color:#fff;font-weight:600}
+button.pri:hover{background:var(--brand2)}
+button.on,button.on:hover{background:var(--brand);color:#fff}
 button:disabled,select:disabled{opacity:.4;cursor:not-allowed}
 :focus-visible{outline:1.5px solid var(--blue);outline-offset:2px}
-.seg{display:inline-flex;border:1px solid var(--line2);border-radius:7px;overflow:hidden}
-.seg button{border:0;border-radius:0;min-height:32px;background:none}
-.seg button.on{background:rgba(255,255,255,.14)}
+.seg{display:inline-flex;gap:4px;flex-wrap:nowrap}
+@media (max-width:480px){#speedL{display:none}#rate{margin-left:auto}#rate button{padding:0 9px}}
+.seg button{min-height:32px;padding:0 11px}
 aside#panel{position:fixed;top:16px;right:16px;bottom:16px;width:calc(var(--pw) - 28px);overflow:auto;padding:0 18px 18px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent;transition:transform .25s,opacity .25s}
 body.nopanel aside#panel{transform:translateX(110%);opacity:0;pointer-events:none}
 .ph{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:14px 0 10px;margin:0 -18px;padding-left:18px;padding-right:12px;background:rgba(28,25,23,.97);border-bottom:1px solid var(--line);border-radius:14px 14px 0 0}
@@ -52,10 +55,10 @@ body.nopanel aside#panel{transform:translateX(110%);opacity:0;pointer-events:non
 .resn{color:var(--mute);margin:-4px 0 0 26px!important;font-size:11px}
 .fitchk{flex-basis:100%;margin:0;font-size:12px}
 .pbar .pl{color:var(--mute);font-size:12px;margin-left:auto}
-.pbar .seg button{white-space:nowrap;min-height:36px;padding:0 9px;color:var(--ink,inherit)}
-#lib button.on{outline:1.5px solid var(--blue);outline-offset:-1.5px}
+.pbar .seg button{white-space:nowrap;min-height:34px;padding:0 10px}
+#lib button.on,#lib button.on:hover{background:var(--btn);color:var(--ink);box-shadow:inset 0 0 0 2px var(--brand)}
 .ph b{font-weight:600;font-size:13.5px}
-.ph>button{border:0;background:none;color:var(--mute);min-height:28px;padding:0 6px;display:flex;gap:8px;align-items:center}
+.ph>button{min-height:30px;padding:0 12px;color:var(--mute);display:flex;gap:8px;align-items:center}
 kbd{font:500 11px "JetBrains Mono",monospace;border:1px solid var(--line2);border-radius:4px;padding:1px 5px;color:var(--ink)}
 .sub{color:var(--mute);margin:10px 0 2px;font-size:12px}
 details{border-bottom:1px solid var(--line);padding:4px 0 12px}
@@ -65,7 +68,7 @@ summary::-webkit-details-marker{display:none}
 summary::before{content:"";border:4.5px solid transparent;border-left:6px solid var(--mute);margin-right:2px;transform-origin:3px 50%;transition:transform .15s}
 details[open]>summary::before{transform:rotate(90deg)}
 summary span{margin-left:auto;text-transform:none;letter-spacing:0}
-.link{background:none;border:0;padding:0;min-height:26px;color:var(--mute);text-decoration:underline;text-underline-offset:3px;font-size:12.5px}
+.link,.link:hover{background:none;border:0;border-radius:0;padding:0;min-height:26px;color:var(--mute);text-decoration:underline;text-underline-offset:3px;font-size:12.5px}
 .link:hover{color:var(--ink)}
 .row{display:grid;grid-template-columns:118px minmax(0,1fr) 64px;align-items:center;gap:12px;margin:9px 0}
 .row>label{color:var(--ink);font-size:12.5px}
@@ -86,21 +89,22 @@ input[type=color]{width:100%;height:32px;border:1px solid var(--line2);border-ra
 textarea{width:100%;font:13px/1.4 "JetBrains Mono",monospace;padding:9px 10px;border-radius:7px;border:1px solid var(--line2);background:var(--field);color:var(--ink);resize:vertical;min-height:60px}
 .chk{display:flex;gap:10px;align-items:center;margin:10px 0}
 .chk input{appearance:none;width:16px;height:16px;border:1px solid var(--line2);border-radius:4px;background:var(--field);display:grid;place-items:center;margin:0;flex:none;cursor:pointer}
-.chk input:checked{background:var(--blue);border-color:var(--blue)}
+.chk input:checked{background:var(--brand);border-color:var(--brand)}
 .chk input:checked::after{content:"";width:8px;height:4px;border:2px solid #10202c;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
 .row2{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .styles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .style{display:flex;flex-direction:column;gap:4px;padding:3px;border-radius:9px;min-height:0;background:none;border:1px solid transparent;text-align:left;font-size:10.5px;font-weight:500;line-height:1.2;color:var(--mute)}
 .style i{display:block;aspect-ratio:1;border-radius:6px;border:1px solid var(--line)}
 .style span{padding:0 2px 2px}
-.style.on{border-color:var(--ink);color:var(--ink);background:rgba(255,255,255,.06)}
+.style:hover{background:rgba(255,255,255,.05)}
+.style.on,.style.on:hover{border-color:var(--brand);color:#fff;background:rgba(98,94,255,.22)}
 .chips,.tpls,.bgp{display:flex;flex-wrap:wrap;gap:6px}
 .chips{margin-top:10px}
 .chips button{min-height:28px;font-size:11.5px;font-weight:400;padding:0 9px;color:var(--mute)}
 .tpls button,.bgp button{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 10px 0 8px;font-weight:400}
 .tpls i,.bgp i{width:12px;height:12px;border-radius:50%;flex:none;border:1px solid rgba(255,255,255,.25)}
 .bgp{margin-bottom:4px}
-.bgp button.on{border-color:var(--ink);background:rgba(255,255,255,.1)}
+.bgp button.on{background:var(--brand);color:#fff}
 .lib{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 .lib .lt{position:relative;display:flex}
 .lib .lt>button[data-sh],.lib .addm{flex:1}
@@ -153,10 +157,11 @@ body.nopanel #show{display:flex}
 <button id="show" class="glass">Show panel <kbd>H</kbd></button>
 <aside id="panel" class="glass" aria-label="Controls">
   <header class="ph"><b>Forme</b><button id="hide" title="Hide the panel">Hide <kbd>H</kbd></button>
-    <div class="pbar"><button id="play" class="pri" aria-pressed="false">Pause</button><span class="pl">Speed</span><div class="seg" id="rate" role="group" aria-label="Animation speed"><button data-r="0.25">¼×</button><button data-r="0.5">½×</button><button data-r="1">1×</button><button data-r="1.5">1½×</button><button data-r="2">2×</button></div></div>
+    <div class="pbar"><button id="play" class="pri" aria-pressed="false">Pause</button><span class="pl" id="speedL">Speed</span><div class="seg" id="rate" role="group" aria-label="Animation speed"><button data-r="0.25">¼×</button><button data-r="0.5">½×</button><button data-r="1">1×</button><button data-r="1.5">1½×</button><button data-r="2">2×</button></div></div>
     <div class="pbar"><label for="fill" class="pl0">Size in frame</label><output id="fillOut"></output><button id="recentre" title="Move the objects to the middle, face them front on and fit them to the frame">Re-centre</button></div>
     <div class="pbar fillrow"><input type="range" id="fill" min="0.4" max="1.4" step="0.01" aria-label="Size in frame"></div>
-    <div class="pbar"><span class="pl0">Spin</span><div class="seg" id="spinDir" role="group" aria-label="Spin direction"><button data-v="-1" title="Spin to the left">↺ Left</button><button data-v="0">Off</button><button data-v="1" title="Spin to the right">↻ Right</button></div><span class="pl">Turns</span><div class="seg" id="turns" role="group" aria-label="Turns per loop"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
+    <div class="pbar"><span class="pl0">Spin</span><div class="seg" id="spinDir" role="group" aria-label="Spin direction"><button data-v="-1" title="Spin to the left">↺ Left</button><button data-v="0">Off</button><button data-v="1" title="Spin to the right">↻ Right</button></div></div>
+    <div class="pbar"><span class="pl0">Turns</span><div class="seg" id="turns" role="group" aria-label="Turns per loop"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
     <div class="pbar"><label for="tilt" class="pl0">Tilt</label><input type="range" id="tilt" min="-45" max="45" step="1"><output id="tiltOut"></output></div>
     <label class="chk fitchk"><input type="checkbox" id="autofit"> Keep objects framed as they change</label>
     <div class="pbar"><span class="pl0">Look</span><div class="seg" id="look" role="group" aria-label="Render look"><button data-v="sharp">Sharp</button><button data-v="lofi">Lo-fi</button><button data-v="stipple">Stipple</button><button data-v="dither">Dither</button></div></div>
@@ -225,6 +230,6 @@ body.nopanel #show{display:flex}
       <div class="row2"><button id="vid">Record video</button></div>
   </details>
 </aside>
-<script type="module" src="./app.js?v=20261205d"></script>
+<script type="module" src="./app.js?v=20261205e"></script>
 </body>
 </html>
