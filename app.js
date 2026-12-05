@@ -239,6 +239,50 @@ def('nut', 'Hex nut', 'Hole size', 'Height', o => {
   }));
   return merge(parts);
 });
+def('screw', 'Wood screw', 'Length', 'Head size', o => {
+  // Phillips wood screw, axis along y, head up: a flat disc head with a short straight rim and a cone underneath,
+  // a cross recess with sloping floors, a plain neck, then a sharp-crested coarse thread that keeps going right
+  // down the tapering point. Proportions taken from the reference screenshots (head = 1 unit across).
+  const q = o.q || 1, Rh = .42 + o.thick * .16, rim = .12, coneB = -.42, rc = .137, rT = .205, P = .125;
+  const Lt = 1.6 + o.amount * 1.6, yS = -.4, yT0 = -.64, yEnd = yT0 - Lt, tipL = .5;
+  // --- head as a distance field: rounded disc + cone, minus the cross recess
+  const Larm = Rh * .6, w = Rh * .14, D0 = .22;
+  const box2 = (a, b, ha, hb) => { const dx = Math.abs(a) - ha, dy = Math.abs(b) - hb; return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0); };
+  const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * .25; };
+  const headD = (x, y, z) => {
+    const r = Math.hypot(x, z), er = .025;
+    const disc = Math.hypot(Math.max(r - Rh + er, 0), Math.max(Math.abs(y + rim / 2) - rim / 2 + er, 0)) + Math.min(Math.max(r - Rh + er, Math.abs(y + rim / 2) - rim / 2 + er), 0) - er;
+    const f = clamp((y - coneB) / (-rim - coneB), 0, 1), rr = rc + (Rh - .02 - rc) * Math.pow(f, 1.35);
+    const cone = Math.max((r - rr) * .7, coneB - y, y + rim * .5);
+    let d = Math.min(disc, cone);
+    // cross recess: two arms whose floors slope up to the ends, plus a cone in the middle
+    const cross = Math.min(box2(x, z, Larm, w), box2(z, x, Larm, w), (Math.abs(x) + Math.abs(z) - w * 2.5) * .7071) - .004;
+    const dep = Math.min(D0, Math.max((Larm - Math.abs(x)) * 1.1, (Larm - Math.abs(z)) * 1.1, (w * 2.4 - r) * 1.4));
+    d = smax(d, -Math.max(cross, -dep - y), .012);
+    return d;
+  };
+  const NB = Math.round(110 * q), BB = Rh + .04, oy = -.2;
+  const head = fieldMesh(NB, BB, (D, N, wd) => { for (let zi = 0; zi < N; zi++) for (let yi = 0; yi < N; yi++) for (let xi = 0; xi < N; xi++) D[xi + yi * N + zi * N * N] = -headD(wd(xi), wd(yi) + oy, wd(zi)); });
+  head.translate(0, oy, 0);
+  // --- shank: one revolved surface, radius R(angle, y)
+  const prof = x => { x -= Math.floor(x); const a = Math.abs(x - .5) / .36; return a >= 1 ? 0 : Math.pow(Math.cos(a * Math.PI / 2), .75); };
+  const sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+  const R = (t, y) => {
+    const fromTip = y - yEnd, core = rc * sm(clamp(fromTip / tipL, 0, 1)) * (.92 + .08 * clamp(fromTip / tipL, 0, 1)) + .002;
+    const hIn = sm(clamp((yT0 - y) / (P * 1.2), 0, 1)), hTip = .35 + .65 * sm(clamp(fromTip / (tipL * 1.3), 0, 1));
+    const h = (rT - rc) * hIn * hTip * Math.min(1, fromTip / .04);
+    return core + h * prof(y / P + t / TAU);
+  };
+  const NU = Math.round(96 * q), NV = Math.round((yS - yEnd) / P * 30 * q);
+  const shank = gridGeo(NU, NV, (u, v) => {
+    const t = u * TAU, y = yS - v * (yS - yEnd), r = R(t, y), e = 1e-4, c = Math.cos(t), sn = Math.sin(t);
+    const drt = (R(t + e, y) - R(t - e, y)) / (2 * e), dry = (R(t, y + e) - R(t, y - e)) / (2 * e);
+    const dt = new V3(-sn * r + c * drt, 0, c * r + sn * drt), dy = new V3(c * dry, 1, sn * dry), n = dt.cross(dy).normalize();
+    if (n.x * c + n.z * sn < 0) n.negate();
+    return [c * r, y, sn * r, n.x, n.y, n.z];
+  });
+  return merge([head, shank]);
+});
 // path through points, evaluated by arc length (for wires built from straight runs and arcs)
 function pathFn(pts) {
   const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + pts[i].distanceTo(pts[i - 1])); const T = L[L.length - 1];
@@ -405,6 +449,7 @@ const FIN = {
   fur: { name: 'Fluffy fur', color: '#ff6a1f', fxLabel: 'Fur length' },
   stone: { name: 'Weathered stone', color: '#c4c1ba', fxLabel: 'Roughness' },
   chrome: { name: 'Liquid chrome', color: '#ffffff', fxLabel: 'Blur' },
+  steel: { name: 'Polished steel', color: '#e4e6ea', fxLabel: 'Roughness' },
   neon: { name: 'Neon-rim chrome', color: '#3dff6e', fxLabel: 'Rim glow' },
   prism: { name: 'Prism acrylic', color: '#ffffff', fxLabel: 'Rainbow split' },
   holo: { name: 'Holo frosted glass', color: '#ffffff', fxLabel: 'Holo colour' },
@@ -541,6 +586,7 @@ function makeMaterial(fin, color, fx) {
     case 'fur': { const m = furMat(color, fx); setFurColor(m, color); return m; }
     case 'stone': return stoneMat(color, fx);
     case 'chrome': return new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness: .01 + fx * .16, clearcoat: 1, clearcoatRoughness: .02, envMapIntensity: 1.2 });
+    case 'steel': return new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness: .13 + fx * .3, clearcoat: .25, clearcoatRoughness: .25, envMapIntensity: 1.1 });
     case 'neon': return neonMat(color, fx);
     case 'prism': return glassMat(color, fx, { disp: .05 + fx * .22, bend: 2.4, keep: .3, gain: 1.6, specks: .8, dispersion: 6 + fx * 14 });
     case 'holo': return glassMat(color, fx, { disp: .03 + fx * .1, rough: .2, matRough: .3, bend: 1.6, keep: .55, gain: 1.15, specks: .35, holo: .3 + fx * .4, milk: .1, rough: .32, dispersion: 4 + fx * 8, keep: .7, gain: 1.4 });
@@ -564,6 +610,7 @@ const STYLES = {
   rock: LT({ name: 'Carved Stone', fin: 'stone', bg: ['solid', '#d9c83a'], grain: .05, vig: 0, sparkles: false, exposure: 1, envI: .45, key: 3.2, keyEl: 48, shadows: true, sw: 'radial-gradient(circle at 50% 50%,#9d9a93 0,#d2cfc8 30%,#d9c83a 31%)' }),
   thorns: LT({ name: 'Chrome Thorns', fin: 'chrome', bg: ['linear', '#1b2470', '#3f6ed8', '#8fd0f5'], grain: .42, gsize: 1.6, vig: .1, sparkles: true, exposure: 1.0, envI: .85, glow: .35, glowThr: 1.1, glowR: .3, sw: 'radial-gradient(circle at 45% 45%,#fff 0,#c9d4ff 8%,#ff8fd8 12%,transparent 14%),linear-gradient(#1b2470,#3f6ed8 55%,#8fd0f5)' }),
   flames: LT({ name: 'Chrome Flames', fin: 'chrome', bg: ['glow', '#f2121c', '#ffd21a'], grain: .22, gsize: 1.3, vig: 0, sparkles: true, exposure: 1.0, envI: .8, glow: .55, glowThr: 1.15, glowR: .6, sw: 'radial-gradient(ellipse at 50% 55%,#e8f6ff 0,#7cc8ff 12%,#c0581a 20%,transparent 24%),linear-gradient(#f2121c 65%,#ff7a1a 88%,#ffd21a)' }),
+  steel: LT({ name: 'Studio Steel', fin: 'steel', bg: ['radial', '#4c4c4c', '#232323'], grain: .16, gsize: 1.2, vig: .4, sparkles: false, exposure: 1.0, envI: 1, glow: .12, glowThr: 1.2, glowR: .35, sw: 'radial-gradient(circle at 50% 35%,#f4f4f4 0,#9a9a9a 9%,#3a3a3a 11%,#4a4a4a 40%,#232323 75%)' }),
   slime: LT({ name: 'Neon Slime', fin: 'neon', bg: ['linear', '#0d051c', '#051c52', '#187b78'], grain: .1, vig: .12, sparkles: false, exposure: 1.0, envI: .62, glow: .3, glowThr: .9, glowR: .3, sw: 'radial-gradient(circle at 50% 50%,#05040f 0 16%,#3dff6e 17% 19%,#e8e4f4 21%,#3b3550 27%,#3dff6e 29%,transparent 31%),linear-gradient(#05040f,#10285e 50%,#1c7a90)' }),
 };
 function bgTexture(b) {
@@ -605,6 +652,7 @@ function envScene(key) {
   }
   else if (key === 'prism') { s.background = new THREE.Color('#000000'); addR(12, 5, [-6, 1, 3], 3); addR(10, 6, [5, -1, -4], 2.6, 1.2); addR(10, 4, [0, 5, -3], 2.2, .4); addR(8, 4, [2, -5, 3], 2, 2); add(.3, 8, [3, 0, 6], '#fff', 7); add(8, .3, [0, 6, 1], '#fff', 5); add(.4, 6, [-3, -2, -6], '#fff', 5); }
   else if (key === 'holo') { s.background = new THREE.Color('#020203'); addR(12, 6, [-6, 2, 2], 1.6, .3); addR(10, 6, [5, -2, -3], 1.4, 1.6); add(6, 3, [0, 6, 2], '#ffffff', 2.5); add(.5, 7, [5, 1, 4], '#fff', 4); add(10, 10, [0, -6, 0], '#151518', 1); }
+  else if (key === 'steel') { s.background = new THREE.Color('#3a3a3a'); add(9, 6, [0, 7, 1], '#ffffff', 2.6); add(1.1, 11, [-6, 0, 2], '#ffffff', 5); add(1.1, 11, [6, 0, -1], '#ffffff', 3.2); add(.6, 9, [2, 0, 6.5], '#ffffff', 3); add(12, 12, [0, -7, 0], '#141414', 1); add(6, 6, [0, 1, -7], '#6a6a6a', 1); add(3, 3, [-4, -3, 5], '#9a9a9a', 1); }
   else if (key === 'resin') { s.background = new THREE.Color('#8a8c8b'); add(10, 10, [0, 7, 1], '#ffffff', 2.4); add(6, 6, [-6, 2, 4], '#ffffff', 1.6); add(6, 6, [6, 0, 3], '#ffffff', .8); add(14, 14, [0, -6, 0], '#8a8c8b', 1); add(10, 10, [0, 0, -7], '#9a9c9b', 1); }
   else { s.background = new THREE.Color('#eef1fb'); add(10, 10, [0, 7, 0], '#ffffff', 2.5); add(10, 10, [0, 0, 7], '#ffffff', 1.5); }
   return s;
@@ -629,6 +677,7 @@ const TEMPLATES = {
   'Chrome flames': { style: 'flames', objs: [T('flames', 'chrome', 2.5, [-.3, -.3, 0], { seed: .3, amount: .8, anim: 'sway' }), T('flames', 'chrome', 1.5, [1.7, 1.3, -.6], { seed: .71, amount: .6, rot: [0, 0, -25], anim: 'sway' })] },
   'Neon slime': { style: 'slime', objs: [T('capsule', 'neon', 2.3, [0, 0, 0], { amount: .45, rot: [0, 0, -35], anim: 'sway' })] },
   'Prism band': { style: 'prism', objs: [T('pipe', 'prism', 1.9, [0, 0, 0], { amount: .2, thick: .58, rot: [62, -28, 18], anim: 'wobble', fx: .7 })] },
+  'Steel screw': { style: 'steel', objs: [T('screw', 'steel', 2.3, [0, 0, 0], { amount: .5, thick: .5, rot: [-18, 0, 12], anim: 'turn' })] },
   'Holo nut': { style: 'holo', objs: [T('nut', 'holo', 1.7, [0, .1, 0], { amount: .45, thick: .45, rot: [-22, 50, 6], anim: 'sway' })] },
   'Frosted trio': { style: 'resin', objs: [T('asterisk', 'resin', 1.55, [-1.2, .55, -.6], { color: '#ff3a1e', amount: .6, rot: [-10, 25, 0], anim: 'sway', fx: .25 }), T('capsule', 'resin', 1.4, [1.35, .6, -1.2], { color: '#ffd41a', amount: .35, anim: 'float', fx: .95 }), T('pipe', 'resin', .95, [.35, -.95, .6], { color: '#8a2bff', amount: .55, thick: .45, rot: [8, -35, 0], anim: 'float', fx: .1 })] },
   'Fluffy party': { style: 'fluffy', objs: [T('blob', 'fur', 1.0, [-1.8, 1.1, 0], { color: '#ffb21a', amount: .6, anim: 'float' }), T('donut', 'fur', .9, [2.0, -1.2, 0], { color: '#7ee03a', rot: [50, 0, 0], anim: 'spin', axis: 'z' }), T('flower', 'fur', .95, [2.1, 1.1, 0], { color: '#ff9a1a', rot: [70, 0, 0], anim: 'spin', axis: 'z' }), T('cross', 'fur', .6, [-.3, 1.8, 0], { color: '#ff3d3d', thick: .8, rot: [10, 20, 30], anim: 'wobble' }), T('sphere', 'fur', .6, [.1, -.1, .4], { color: '#5a2bff', anim: 'pulse' }), T('cage', 'fur', .95, [-2.1, -1.2, 0], { color: '#a23bff', amount: .25, thick: .6, anim: 'tumble' }), T('ring', 'fur', .75, [.6, 1.4, -.5], { color: '#ff6ad5', thick: .5, rot: [-30, 40, 0], anim: 'float' }), T('jack', 'fur', .55, [-.4, -1.6, .3], { color: '#3fd8d0', anim: 'tumble' })] },
@@ -1141,7 +1190,7 @@ function renderEditor(light) {
   $('ed').innerHTML = `
     <div class="row full"><label for="e-shape">Shape</label><select id="e-shape" data-k="shape">${opt(Object.fromEntries(allShapes().map(i => [i, SH[i].name])), o.shape)}</select></div>
     <div class="row full"><label for="e-finish">Finish</label><select id="e-finish" data-k="finish">${opt(FIN, o.finish)}</select></div>
-    <div class="row full"><label for="e-color">${o.finish === 'glass' ? 'Glass tint' : o.finish === 'fur' || o.finish === 'satin' || o.finish === 'gold' || o.finish === 'speckle' ? 'Colour' : 'Tint'}</label><input type="color" id="e-color" data-k="color" value="${esc(o.color)}"></div>
+    <div class="row full"><label for="e-color">${o.finish === 'glass' ? 'Glass tint' : o.finish === 'fur' || o.finish === 'satin' || o.finish === 'steel' || o.finish === 'gold' || o.finish === 'speckle' ? 'Colour' : 'Tint'}</label><input type="color" id="e-color" data-k="color" value="${esc(o.color)}"></div>
     ${rowR('fx', FIN[o.finish].fxLabel, 0, 1, .01, o.fx)}
     ${s.a ? rowR('amount', s.a, 0, 1, .01, o.amount) : ''}${s.t ? rowR('thick', s.t, 0, 1, .01, o.thick) : ''}
     ${['blob', 'spiky', 'scribble', 'bubbles'].includes(o.shape) ? '<div class="row full"><label></label><button type="button" id="e-reroll">New random variation</button></div>' : ''}
@@ -1221,10 +1270,10 @@ const SYN = [[/\bnuts?\b|\bhex(agon)?(al)?\b|\bbolts?\b|\bwashers?\b/, 'nut'], [
   [/\bscribbl|\bdoodles?\b|\bwires?\b|\bloops? of\b|\bcurly lines?\b/, 'scribble'], [/\barcs?\b|\bmacaroni|\bhorseshoes?\b|\bu[- ]shapes?\b|\belbows?\b/, 'arc'], [/\bcones?\b|\bpyramids?\b|\bspikes?\b/, 'cone'], [/\bpipes?\b|\btubes?\b|\bcylinders?\b/, 'pipe'],
   [/\bcapsules?\b|\bpills?\b/, 'capsule'], [/\bdiamonds?\b|\boctahedr/, 'diamond'], [/\bgems?\b|\bcrystals?\b|\bicosahedr|\bjewels?\b/, 'gem'], [/\bstars?\b/, 'star'], [/\bcross(es)?\b|\bplus( signs?)?\b/, 'cross'], [/\bhearts?\b/, 'heart'],
   [/\bbubbles?\b|\bclusters?\b|\bgrapes?\b|\bfoam balls?\b/, 'bubbles'], [/\bdumbbells?\b|\bbones?\b|\bweights?\b/, 'dumbbell'], [/\bvases?\b|\bbottles?\b|\bjars?\b|\bpots?\b/, 'vase'], [/\bbowls?\b|\bdomes?\b|\bhemispheres?\b|\bhalf[- ]spheres?\b|\bcups?\b/, 'bowl'],
-  [/\bpretzels?\b|\bblobs?\b/, 'pretzel'], [/\bsafety ?pins?\b|\bpins?\b|\bbrooch/, 'safetypin'], [/\bcages?\b|\bframes?\b|\bwireframes?\b|\bpolyhedr/, 'cage'], [/\binfinity|\bfigure[- ]?(8|eight)s?\b|\blemniscate/, 'infinity'], [/\bflowers?\b|\bblooms?\b|\bpetals?\b|\bdaisy|\bdaisies/, 'flower'], [/\bbars?\b|\bstairs?\b|\bsteps?\b|\bcharts?\b/, 'bars'],
+  [/\bpretzels?\b|\bblobs?\b/, 'pretzel'], [/\bscrews?\b|\bbolts?\b/, 'screw'], [/\bsafety ?pins?\b|\bpins?\b|\bbrooch/, 'safetypin'], [/\bcages?\b|\bframes?\b|\bwireframes?\b|\bpolyhedr/, 'cage'], [/\binfinity|\bfigure[- ]?(8|eight)s?\b|\blemniscate/, 'infinity'], [/\bflowers?\b|\bblooms?\b|\bpetals?\b|\bdaisy|\bdaisies/, 'flower'], [/\bbars?\b|\bstairs?\b|\bsteps?\b|\bcharts?\b/, 'bars'],
   [/\bdrops?\b|\bteardrops?\b|\bdroplets?\b|\braindrops?\b/, 'drop'], [/\bjacks?\b|\b3d cross|\batoms?\b|\bmolecules?\b/, 'jack'], [/\brings?\b|\bhoops?\b|\bhalos?\b|\bloops?\b/, 'ring'], [/\bspheres?\b|\bballs?\b|\borbs?\b|\bmarbles?\b|\bbeads?\b|\bplanets?\b|\bcircles?\b/, 'sphere']];
 const FSYN = [[/\bprism|\bacrylic|\bperspex|\blucite/, 'prism'], [/\bholo(graphic)? glass|\bfrosted glass|\bholo frost/, 'holo'], [/\bresin|\bfrosted|\bgumm(y|ies)|\bjelly|\bsoft plastic|\bmatte glass|\bsilicone/, 'resin'], [/\bliquid (chrome|metal|mirror)|\bmirror\b|\bchrome\b|\bmercury|\bpolished/, 'chrome'], [/\bneon|\bslimy?\b|\bglowing\b/, 'neon'], [/\brock(y)?\b|\bcarved|\bconcrete|\bancient|\blimestone|\bweathered|\bstone\b|\bgranite|\bmarble\b(?! ball)/, 'stone'], [/\bglass|\bcrystal(line)?\b|\bclear\b|\btransparent|\bdispers|\bprism/, 'glass'], [/\biridescent|\bholo(graphic)?|\brainbow|\boil ?slick|\bopal|\bpetrol/, 'irid'], [/\blavender|\bpastel|\bmeta\b|\blilac|\blavendar/, 'lavender'], [/\bpearl|\bgradient|\baurora|\bnacre/, 'pearl'], [/\bgold(en)?\b|\bbrass|\bbronze/, 'gold'],
-  [/\bspeckl|\bterrazzo|\bfoam\b|\bsponge|\bmarbled\b/, 'speckle'], [/\bfluff|\bfur\b|\bfurry|\bfuzz|\bhairy|\bplush|\bvelvet|\bcuddly|\bpom ?poms?\b/, 'fur'], [/\bmetal(lic)?\b|\bsilver|\bsteel|\bsatin|\bbrushed|\balumin/, 'satin']];
+  [/\bspeckl|\bterrazzo|\bfoam\b|\bsponge|\bmarbled\b/, 'speckle'], [/\bfluff|\bfur\b|\bfurry|\bfuzz|\bhairy|\bplush|\bvelvet|\bcuddly|\bpom ?poms?\b/, 'fur'], [/\bsteel|\bstainless|\bpolished metal/, 'steel'], [/\bmetal(lic)?\b|\bsilver|\bsatin|\bbrushed|\balumin/, 'satin']];
 const CSYN = { red: '#ff3b30', orange: '#ff7a1a', yellow: '#ffd21a', lime: '#b4ff3a', green: '#2fd05a', mint: '#8ff0c8', teal: '#22b8b0', cyan: '#28d8ff', turquoise: '#33d6c4', blue: '#2f5bff', navy: '#1b2a8a', purple: '#8a3bff', violet: '#7a3bff', lilac: '#c4a6ff', pink: '#ff6ad5', magenta: '#ff2bb8', hotpink: '#ff3da5', peach: '#ffb48a', coral: '#ff6f61', white: '#ffffff', black: '#202024', grey: '#9a9aa2', gray: '#9a9aa2', brown: '#8a5a3a', silver: '#d6d8de', gold: '#f0c060', beige: '#e9d7b8', cream: '#f4ead2' };
 const NUMS = { one: 1, a: 1, an: 1, single: 1, two: 2, pair: 2, couple: 2, three: 3, few: 3, four: 4, five: 5, several: 4, six: 6, some: 3, seven: 7, eight: 8, nine: 9, ten: 10, many: 6, lots: 6, bunch: 5, dozen: 12 };
 function parsePrompt(text) {
