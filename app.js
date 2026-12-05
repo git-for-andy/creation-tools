@@ -686,7 +686,7 @@ const TEMPLATES = {
 const DEF_SCENE = () => ({ style: 'irid', fmt: '1080x1080', loop: 16, rate: 1, fill: .9, autofit: true, look: 'sharp', dot: 1.6, spinDir: 1, turns: 1, tilt: 13, orbit: 0, exposure: STYLES.irid.exposure, grain: STYLES.irid.grain, vig: STYLES.irid.vig, sparkles: false, envI: 1, envRot: 0, key: 0, keyEl: 45, shadows: false, glow: 0, glowThr: .85, glowR: .4, gsize: 1, gcol: false, floor: 'none', floorOp: .45, floorY: -1.9, bgMode: 'style', bg1: '#d9c83a', bg2: '#3f6ed8', bg3: '#8fd0f5', objects: [] });
 const STYLE_KEYS = ['grain', 'vig', 'sparkles', 'exposure', 'envI', 'envRot', 'key', 'keyEl', 'shadows', 'glow', 'glowThr', 'glowR', 'gsize', 'gcol', 'floor', 'floorOp', 'floorY'];
 let S = DEF_SCENE(), sel = null;
-const MAX_OBJ = 3;
+const MAX_OBJ = 1; // one shape at a time: picking a shape swaps it, keeping its finish, colour, size and motion
 function fitThree(objs) {
   // keep the three biggest, in their original order, and centre them in the frame
   const keep = objs.map((o, i) => [o, i]).sort((a, b) => b[0].size - a[0].size).slice(0, MAX_OBJ).sort((a, b) => a[1] - b[1]).map(a => ({ ...a[0], pos: [...a[0].pos] }));
@@ -1137,8 +1137,15 @@ const thumbCache = new Map();
 $('lib').addEventListener('click', e => {
   if (e.target.closest('#addModel')) { $('modelFile').click(); return; }
   const d = e.target.closest('[data-del]'); if (d) { deleteModel(d.dataset.del); return; }
-  const b = e.target.closest('[data-sh]'); if (!b) return; addObjects([{ shape: b.dataset.sh, ...(SH[b.dataset.sh].up ? { rot: [0, 0, 0] } : {}) }]);
+  const b = e.target.closest('[data-sh]'); if (!b) return; setShape(b.dataset.sh);
 });
+function setShape(id) {
+  const o = S.objects[0], up = SH[id].up ? { rot: [0, 0, 0] } : {};
+  if (!o) { addObjects([{ shape: id, ...up }], true); return; }
+  if (o.shape === id) return;
+  Object.assign(o, { shape: id, amount: .5, thick: .5, pos: [0, 0, 0], ...up }); buildVisual(o); sel = o.id; attachGizmo(); renderEditor(); commit();
+  if (S.autofit) refit(true, true);
+}
 $('modelFile').addEventListener('change', e => { addModelFiles(e.target.files); e.target.value = ''; });
 document.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === 'file')) e.preventDefault(); });
 document.addEventListener('drop', e => { const fs = [...(e.dataTransfer?.files || [])]; if (fs.some(f => MODEL_EXT.test(f.name))) { e.preventDefault(); addModelFiles(fs); } });
@@ -1166,25 +1173,14 @@ function makeThumbs(ids = allShapes()) {
 
 /* =================== UI: object list + editor =================== */
 function swatchFor(o) { return o.finish === 'irid' ? 'linear-gradient(135deg,#ff4fd8,#3be6ff,#ffd84a)' : o.finish === 'lavender' ? 'linear-gradient(135deg,#c9b9ff,#ffc3a0)' : o.finish === 'pearl' ? 'linear-gradient(135deg,#7da2e8,#8ee0b0)' : o.finish === 'glass' ? 'linear-gradient(135deg,#fff,#666)' : esc(o.color); }
-function renderList() {
-  $('count').textContent = S.objects.length + ' of ' + MAX_OBJ; document.body.classList.toggle('full', S.objects.length >= MAX_OBJ);
-  $('list').innerHTML = S.objects.length ? S.objects.map(o => `<div class="obj${o.id === sel ? ' on' : ''}" data-id="${o.id}" tabindex="0" role="button" aria-pressed="${o.id === sel}"><i style="background:${swatchFor(o)}"></i><span>${esc(SH[o.shape].name)} <small>${esc(FIN[o.finish].name)}</small></span><button data-a="dup" title="Duplicate">Copy</button><button data-a="del" title="Delete">Delete</button></div>`).join('')
-    : '<p class="empty">No objects yet. Type a prompt, pick a template, or click a shape above.</p>';
-}
-$('list').addEventListener('click', e => {
-  const row = e.target.closest('[data-id]'); if (!row) return; const id = row.dataset.id, act = e.target.closest('[data-a]')?.dataset.a;
-  if (act === 'del') { S.objects = S.objects.filter(o => o.id !== id); if (sel === id) sel = null; rebuildAll(); commit(); return; }
-  if (act === 'dup') { if (S.objects.length >= MAX_OBJ) { status(`The canvas holds ${MAX_OBJ} objects. Delete one to duplicate this.`); return; } const o = S.objects.find(x => x.id === id); const c = { ...JSON.parse(JSON.stringify(o)), id: uid(), phase: Math.random() }; c.pos = [o.pos[0] + .6, o.pos[1] - .4, o.pos[2]]; S.objects.push(c); sel = c.id; rebuildAll(); commit(); return; }
-  select(id);
-});
-$('list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.id) select(e.target.dataset.id); });
+function renderList() { $('lib').querySelectorAll('[data-sh]').forEach(b => b.classList.toggle('on', b.dataset.sh === S.objects[0]?.shape)); }
 function select(id) { sel = id; attachGizmo(); renderList(); renderEditor(); }
 
 const rowR = (k, label, min, max, step, val, fmt = v => (+v).toFixed(2)) => `<div class="row"><label for="e-${k}">${label}</label><input type="range" id="e-${k}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${val}"><output>${fmt(val)}</output></div>`;
 const opt = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(typeof v === 'string' ? v : v.name)}</option>`).join('');
 function renderEditor(light) {
-  const o = S.objects.find(x => x.id === sel);
-  if (!o) { $('ed').innerHTML = '<p class="empty">Click an object on the stage or in the list to edit its shape, finish and motion.</p>'; return; }
+  const o = S.objects.find(x => x.id === sel) || S.objects[0];
+  if (!o) { $('ed').innerHTML = '<p class="empty">Pick a shape from the library above.</p>'; return; }
   if (light) { for (const el of $('ed').querySelectorAll('[data-k]')) { const k = el.dataset.k; let v; if (k.startsWith('pos')) v = o.pos[+k[3]]; else if (k.startsWith('rot')) v = o.rot[+k[3]]; else v = o[k]; if (v === undefined || document.activeElement === el) continue; el.value = v; const out = (el.closest('.row') || el.parentElement).querySelector('output'); if (out) out.textContent = k.startsWith('rot') ? Math.round(v) + '°' : (+v).toFixed(2); } return; }
   const s = SH[o.shape];
   $('ed').innerHTML = `
@@ -1203,7 +1199,7 @@ function renderEditor(light) {
   const rr = $('e-reroll'); if (rr) rr.onclick = () => { o.seed = Math.random(); buildVisual(o); commit(); };
 }
 $('ed').addEventListener('input', e => {
-  const el = e.target, k = el.dataset.k; if (!k) return; const o = S.objects.find(x => x.id === sel); if (!o) return;
+  const el = e.target, k = el.dataset.k; if (!k) return; const o = S.objects.find(x => x.id === sel) || S.objects[0]; if (!o) return;
   let v = el.type === 'range' ? +el.value : el.value;
   if (k.startsWith('pos')) o.pos[+k[3]] = v; else if (k.startsWith('rot')) o.rot[+k[3]] = v; else o[k] = v;
   if (k === 'finish') { o.color = v === 'fur' ? FUR_COLS[Math.random() * FUR_COLS.length | 0] : FIN[v].color; }
@@ -1257,7 +1253,6 @@ $('redo').onclick = () => { if (hi < hist.length - 1) restore(hist[++hi]); };
 addEventListener('keydown', e => {
   if (e.target.matches('input,textarea,select')) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); (e.shiftKey ? $('redo') : $('undo')).click(); }
-  else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { S.objects = S.objects.filter(o => o.id !== sel); sel = null; rebuildAll(); commit(); }
   else if (e.key === 'Escape') select(null);
   else if (e.key.toLowerCase() === 'h' && !e.metaKey && !e.ctrlKey && !e.altKey) togglePanel();
   else if (e.key === ' ') { e.preventDefault(); $('play').click(); }
@@ -1305,10 +1300,11 @@ function placeNew(n, existing) {
   return res;
 }
 function addObjects(list, replace) {
-  if (replace) { S.objects = []; sel = null; }
+  // one shape at a time: a new shape replaces the current one, keeping its finish unless the prompt names one
+  if (S.objects.length && list.length) { const cur = S.objects[0]; list = [{ finish: cur.finish, color: cur.color, fx: cur.fx, ...list[0] }]; S.objects = []; sel = null; }
   const room = MAX_OBJ - S.objects.length;
   if (room <= 0) { status(`The canvas holds ${MAX_OBJ} objects. Delete one to add another.`); return []; }
-  if (list.length > room) status(`The canvas holds ${MAX_OBJ} objects, so I kept the first ${room}.`);
+  if (list.length > room) status('Forme shows one shape at a time, so I used the first one.');
   list = list.slice(0, room);
   const n = list.length, sizeK = 1, pos = !S.objects.length ? LAYOUT[n] : placeNew(n, S.objects);
   const made = list.map((p, i) => newObj({ anim: 'turn', ...p, size: (p.size || 1) * (n === 1 && !S.objects.length ? 1.2 : sizeK), pos: pos[i], rot: p.rot || [Math.round(Math.random() * 40 - 20), Math.round(Math.random() * 60 - 30), 0] }));
@@ -1320,7 +1316,7 @@ async function aiParse(text) {
   const shapes = SHAPE_IDS.map(i => `${i} (${SH[i].name}${SH[i].a ? ', amount = ' + SH[i].a.toLowerCase() : ''}${SH[i].t ? ', thick = ' + SH[i].t.toLowerCase() : ''})`).join('; ');
   const prompt = `You turn a request for abstract 3D objects into JSON for a renderer. Use only these shapes: ${shapes}. Finishes: ${Object.entries(FIN).map(([k, v]) => k + ' (' + v.name + ')').join(', ')}. Animations: ${Object.keys(ANIMS).join(', ')}.
 Reply with only JSON: {"objects":[{"shape":"knot","finish":"glass","color":"#ffffff","size":1,"amount":0.5,"thick":0.5,"pos":[0,0,0],"rot":[0,0,0],"anim":"spin","speed":1}]}
-Rules: at most 3 objects (1 is fine); place a single object at pos [0,0,0]; size 0.3-2; amount and thick 0-1; pos x within -3..3, y within -1.8..1.8, z within -1..1, spread objects so they do not overlap; rot in degrees; speed is an integer 1-4; color is a hex colour (use #ffffff for glass, iridescent, lavender and pearl unless a tint is asked for). Pick the closest shape when the exact one does not exist.
+Rules: exactly 1 object; place a single object at pos [0,0,0]; size 0.3-2; amount and thick 0-1; pos x within -3..3, y within -1.8..1.8, z within -1..1, spread objects so they do not overlap; rot in degrees; speed is an integer 1-4; color is a hex colour (use #ffffff for glass, iridescent, lavender and pearl unless a tint is asked for). Pick the closest shape when the exact one does not exist.
 Request: ${text.slice(0, 600)}`;
   const r = await sampleFn.json(prompt, { modelTier: 'quick' });
   const arr = Array.isArray(r?.objects) ? r.objects.slice(0, MAX_OBJ) : [];

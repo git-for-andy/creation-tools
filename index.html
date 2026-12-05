@@ -53,7 +53,7 @@ body.nopanel aside#panel{transform:translateX(110%);opacity:0;pointer-events:non
 .fitchk{flex-basis:100%;margin:0;font-size:12px}
 .pbar .pl{color:var(--mute);font-size:12px;margin-left:auto}
 .pbar .seg button{white-space:nowrap;min-height:36px;padding:0 9px;color:var(--ink,inherit)}
-body.full #lib button{opacity:.4}
+#lib button.on{outline:1.5px solid var(--blue);outline-offset:-1.5px}
 .ph b{font-weight:600;font-size:13.5px}
 .ph>button{border:0;background:none;color:var(--mute);min-height:28px;padding:0 6px;display:flex;gap:8px;align-items:center}
 kbd{font:500 11px "JetBrains Mono",monospace;border:1px solid var(--line2);border-radius:4px;padding:1px 5px;color:var(--ink)}
@@ -169,15 +169,14 @@ body.nopanel #show{display:flex}
   </details>
   <details open><summary>Create</summary>
     <textarea id="prompt" placeholder="e.g. three fluffy pink donuts and a spinning glass knot"></textarea>
-    <div class="row2"><button id="create" class="pri">Add to scene</button><button id="createNew">Start new scene</button></div>
+    <div class="row2"><button id="create" class="pri">Make it</button><button id="createNew" hidden>Start new scene</button></div>
     <label class="chk" id="aiWrap" hidden><input type="checkbox" id="useAI"> Let Claude read the prompt</label>
     <div class="chips" id="examples"></div>
     <p class="note" id="pmsg"></p>
   </details>
   <details open><summary>Templates</summary><div class="tpls" id="tpls"></div></details>
   <details open><summary>Shape library</summary><div class="lib" id="lib"></div><input type="file" id="modelFile" accept=".glb,.gltf,.bin,.obj,.mtl,.stl,.ply,.fbx,.png,.jpg,.jpeg,model/gltf-binary,model/gltf+json,model/stl,model/obj" multiple hidden><p class="note">Upload a GLB, GLTF, OBJ, STL, PLY or FBX file, or drop one on the page. Uploads stay in this browser.</p></details>
-  <details open><summary>Objects <span id="count"></span></summary><div id="list"></div></details>
-  <details open><summary>Selected object</summary><div id="ed"></div></details>
+  <details open><summary>Object</summary><div id="ed"></div></details>
   <details open><summary>Background</summary>
       <div class="bgp" id="bgPresets"></div>
       <div class="row full"><label for="bgMode">Type</label><select id="bgMode"><option value="style">Style default</option><option value="solid">Solid colour</option><option value="linear">Vertical gradient</option><option value="radial">Radial gradient</option><option value="glow">Colour with bottom glow</option></select></div>
@@ -226,6 +225,6 @@ body.nopanel #show{display:flex}
       <div class="row2"><button id="vid">Record video</button></div>
   </details>
 </aside>
-<script type="module" src="./app.js?v=20261205c"></script>
+<script type="module" src="./app.js?v=20261205d"></script>
 </body>
 </html>
