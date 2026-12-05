@@ -1244,9 +1244,9 @@ $('rate').addEventListener('click', e => { const b = e.target.closest('[data-r]'
 
 /* =================== history + persistence =================== */
 let hist = [], hi = -1, cto = null;
-function commit() { clearTimeout(cto); const snap = JSON.stringify(S); if (hist[hi] === snap) return; hist = hist.slice(0, hi + 1); hist.push(snap); if (hist.length > 80) hist.shift(); hi = hist.length - 1; try { localStorage.setItem('threed', snap); } catch (e) { } undoBtns(); }
+function commit() { clearTimeout(cto); const snap = JSON.stringify(S); if (hist[hi] === snap) return; hist = hist.slice(0, hi + 1); hist.push(snap); hi = hist.length - 1; try { localStorage.setItem('threed', snap); } catch (e) { } undoBtns(); }
 function commitSoon() { clearTimeout(cto); cto = setTimeout(commit, 350); }
-function restore(snap) { S = JSON.parse(snap); if (!S.objects.find(o => o.id === sel)) sel = null; applyEnv(); syncScene(); renderStyles(); rebuildAll(); try { localStorage.setItem('threed', snap); } catch (e) { } undoBtns(); }
+function restore(snap) { S = JSON.parse(snap); if (!S.objects.find(o => o.id === sel)) sel = null; applyEnv(); syncScene(); renderStyles(); rebuildAll(); playUI(); if (S.autofit) refit(true); try { localStorage.setItem('threed', snap); } catch (e) { } undoBtns(); }
 function undoBtns() { $('undo').disabled = hi <= 0; $('redo').disabled = hi >= hist.length - 1; }
 $('undo').onclick = () => { if (hi > 0) restore(hist[--hi]); };
 $('redo').onclick = () => { if (hi < hist.length - 1) restore(hist[++hi]); };

@@ -48,6 +48,9 @@ aside#panel{position:fixed;top:16px;right:16px;bottom:16px;width:calc(var(--pw) 
 body.nopanel aside#panel{transform:translateX(110%);opacity:0;pointer-events:none}
 .ph{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:14px 0 10px;margin:0 -18px;padding-left:18px;padding-right:12px;background:rgba(28,25,23,.97);border-bottom:1px solid var(--line);border-radius:14px 14px 0 0}
 .ph{flex-wrap:wrap;row-gap:10px}
+.hist{display:flex;gap:4px;margin-left:auto;margin-right:6px}
+.hist button{min-height:30px;padding:0 12px}
+@media (max-width:820px){.hist{margin-right:0}}
 .pbar{flex-basis:100%;display:flex;align-items:center;gap:10px;padding-right:6px}
 .pbar #play{min-width:78px;min-height:36px}
 .pbar .pl0{color:var(--mute);font-size:12px;white-space:nowrap}
@@ -154,12 +157,11 @@ body.nopanel #show{display:flex}
   <p class="st" id="st" role="status"></p>
   <div class="dock glass">
     <div class="seg" id="gizmo" role="group" aria-label="Edit mode"><button data-m="translate" class="on">Move</button><button data-m="rotate">Rotate</button><button data-m="scale">Scale</button></div>
-    <button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
   </div>
 </div>
 <button id="show" class="glass">Show panel <kbd>H</kbd></button>
 <aside id="panel" class="glass" aria-label="Controls">
-  <header class="ph"><b>Forme</b><button id="hide" title="Hide the panel">Hide <kbd>H</kbd></button>
+  <header class="ph"><b>Forme</b><span class="hist"><button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶ Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">Redo ↷</button></span><button id="hide" title="Hide the panel">Hide <kbd>H</kbd></button>
     <div class="pbar"><button id="play" class="pri" aria-pressed="false">Pause</button><span class="pl" id="speedL">Speed</span><div class="seg" id="rate" role="group" aria-label="Animation speed"><button data-r="0.25">¼×</button><button data-r="0.5">½×</button><button data-r="1">1×</button><button data-r="1.5">1½×</button><button data-r="2">2×</button></div></div>
     <div class="pbar"><label for="fill" class="pl0">Size in frame</label><output id="fillOut"></output><button id="recentre" title="Move the objects to the middle, face them front on and fit them to the frame">Re-centre</button></div>
     <div class="pbar fillrow"><input type="range" id="fill" min="0.4" max="1.4" step="0.01" aria-label="Size in frame"></div>
@@ -233,6 +235,6 @@ body.nopanel #show{display:flex}
       <div class="row2"><button id="vid">Record video</button></div>
   </details>
 </aside>
-<script type="module" src="./app.js?v=20261205f"></script>
+<script type="module" src="./app.js?v=20261205g"></script>
 </body>
 </html>
