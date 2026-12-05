@@ -3,7 +3,7 @@ import { OrbitControls } from './lib/OrbitControls.js';
 import { TransformControls } from './lib/TransformControls.js';
 import { MarchingCubes } from './lib/objects/MarchingCubes.js';
 import { Reflector } from './lib/objects/Reflector.js';
-import PIN_MESH from './lib/safetypin-mesh.js';
+import PIN_MESH from './lib/safetypin-mesh.js?v=1';
 import { UnrealBloomPass } from './lib/postprocessing/UnrealBloomPass.js';
 
 const $ = id => document.getElementById(id);
