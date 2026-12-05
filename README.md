@@ -1,6 +1,6 @@
 # Creation Tools
 
-## Three-D
+## Forme
 
 A browser studio for stylised 3D objects: 14 materials (iridescent, dispersion glass, chrome, fur, carved stone, neon slime, prism acrylic, holo glass, frosted resin and more), templates, a shape library, backgrounds, lighting, grain, floor reflections and shadows, plus PNG and seamless-loop video export.
 

@@ -1318,7 +1318,7 @@ function shareCard(blob, name, fallback) {
   document.body.appendChild(c);
   const viewer = () => {
     const url = URL.createObjectURL(blob), v = document.createElement('div'); v.id = 'photoView';
-    v.innerHTML = `<p>Press and hold the image, then tap <b>Save to Photos</b>.</p><img alt="Your Three-D image" src="${url}"><button id="pvX">Done</button>`;
+    v.innerHTML = `<p>Press and hold the image, then tap <b>Save to Photos</b>.</p><img alt="Your Forme image" src="${url}"><button id="pvX">Done</button>`;
     document.body.appendChild(v); v.querySelector('#pvX').onclick = () => { v.remove(); URL.revokeObjectURL(url); };
   };
   const btn = c.querySelector('#scPhotos');
@@ -1343,7 +1343,7 @@ async function offerFile(blob, name) {
 $('png').onclick = () => {
   const [fw, fh] = fmtSize(), mx = Math.min(8192, renderer.capabilities.maxTextureSize || 8192), k = Math.min(+$('pngScale').value, mx / Math.max(fw, fh)); override = [Math.round(fw * k), Math.round(fh * k)]; sizeRenderer();
   draw(t, { transparent: !$('incBg').checked });
-  canvas.toBlob(b => { override = null; offer(b, `three-d-${Math.round(fw * k)}x${Math.round(fh * k)}${!$('incBg').checked ? '-transparent' : ''}.png`); }, 'image/png');
+  canvas.toBlob(b => { override = null; offer(b, `forme-${Math.round(fw * k)}x${Math.round(fh * k)}${!$('incBg').checked ? '-transparent' : ''}.png`); }, 'image/png');
 };
 $('vid').onclick = () => {
   if (rec) return; if (!window.MediaRecorder || !canvas.captureStream) { status('Video recording is not supported in this browser.'); return; }
@@ -1353,7 +1353,7 @@ $('vid').onclick = () => {
   override = fmtSize(); sizeRenderer();
   const chunks = []; rec = new MediaRecorder(canvas.captureStream(30), { mimeType: mime || undefined, videoBitsPerSecond: 18e6 });
   rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-  rec.onstop = () => { const b = new Blob(chunks, { type: mime || 'video/webm' }); rec = null; recRate = 1; override = null; $('vid').disabled = $('rlen').disabled = $('png').disabled = false; offer(b, `three-d-${sel_ === 'loop' ? 'loop' : sel_ + 's'}.${ext}`); };
+  rec.onstop = () => { const b = new Blob(chunks, { type: mime || 'video/webm' }); rec = null; recRate = 1; override = null; $('vid').disabled = $('rlen').disabled = $('png').disabled = false; offer(b, `forme-${sel_ === 'loop' ? 'loop' : sel_ + 's'}.${ext}`); };
   $('vid').disabled = $('rlen').disabled = $('png').disabled = true; t = 0; recT0 = performance.now(); rec.start(250);
   const iv = setInterval(() => { const e = (performance.now() - recT0) / 1000; status(`Recording ${e.toFixed(1)} / ${dur.toFixed(1)} s`); if (e >= dur) { clearInterval(iv); rec.stop(); } }, 100);
 };
