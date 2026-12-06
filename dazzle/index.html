@@ -46,7 +46,7 @@ body.nopanel aside{transform:translateX(110%);opacity:0;pointer-events:none}
 .hist button{min-height:30px;padding:0 12px}
 .pbar{flex-basis:100%;display:flex;align-items:center;gap:10px;padding-right:6px}
 .pbar .pl0{color:var(--mute);font-size:12px;white-space:nowrap}
-.pbar #new{min-height:36px;white-space:nowrap}
+.pbar #new{min-height:36px;white-space:nowrap;flex:none}
 .sub{color:var(--mute);text-transform:uppercase;letter-spacing:.05em;font-size:12.5px;margin:18px 0 4px}
 .row{display:grid;grid-template-columns:118px minmax(0,1fr) 64px;align-items:center;gap:12px;margin:9px 0}
 .row>label,.row>span{font-size:12.5px}
@@ -222,7 +222,7 @@ const FMT=[['16:9 · 3840 × 2160 (4K)',3840,2160],['16:9 · 1920 × 1080',1920,
 const PRE=[['#111111','#ffffff'],['#1f2a36','#e4e8ec'],['#3b3f45','#cfd6d9'],['#ffffff','#111111']];
 let st={seed:4417,fmt:0,ink:'#111111',paper:'#ffffff'};SL.forEach(s=>st[s[1]]=s[6]);
 try{Object.assign(st,JSON.parse(localStorage.getItem('dazzle')||'{}'))}catch(e){}
-const hist=[],NB=34;
+const hist=[],NB=20;
 
 SL.forEach(([box,id,lab,mn,mx,stp])=>$(box).insertAdjacentHTML('beforeend',
   `<div class="row"><label for="s_${id}">${lab}</label><div class="wks"><input type="range" id="s_${id}" min="${mn}" max="${mx}" step="${stp}"><div class="wks-track">${'<i class="wks-bar"></i>'.repeat(NB)}</div></div><output id="v_${id}"></output></div>`));
