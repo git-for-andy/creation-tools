@@ -245,43 +245,57 @@ def('screw', 'Wood screw', 'Length', 'Head size', o => {
   // down the tapering point. Proportions taken from the reference screenshots (head = 1 unit across).
   const q = o.q || 1, Rh = .42 + o.thick * .16, rim = .12, coneB = -.42, rc = .137, rT = .205, P = .125;
   const Lt = 1.6 + o.amount * 1.6, yS = -.4, yT0 = -.64, yEnd = yT0 - Lt, tipL = .5;
-  // --- head as a distance field: rounded disc + cone, minus the cross recess
+  // --- head: cross recess sizes
   const Larm = Rh * .6, w = Rh * .14, D0 = .22;
   const box2 = (a, b, ha, hb) => { const dx = Math.abs(a) - ha, dy = Math.abs(b) - hb; return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0); };
   const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * .25; };
-  const headD = (x, y, z) => {
-    const r = Math.hypot(x, z), er = .025;
-    const disc = Math.hypot(Math.max(r - Rh + er, 0), Math.max(Math.abs(y + rim / 2) - rim / 2 + er, 0)) + Math.min(Math.max(r - Rh + er, Math.abs(y + rim / 2) - rim / 2 + er), 0) - er;
-    const f = clamp((y - coneB) / (-rim - coneB), 0, 1), rr = rc + (Rh - .02 - rc) * Math.pow(f, 1.35);
-    const cone = Math.max((r - rr) * .7, coneB - y, y + rim * .5);
-    let d = Math.min(disc, cone);
-    // cross recess: two arms whose floors slope up to the ends, plus a cone in the middle
+  // --- head outside: one turned (lathe) profile, so the underside cone, rim and top edge are perfectly smooth.
+  // Neck -> cone (meets the neck tangentially) -> rounded lower edge -> straight rim -> rounded top edge -> flat top.
+  const er = .025, r0 = Larm + .045, rN = rc + .002, pts = [];
+  for (let i = 0; i <= 160; i++) { const f = i / 160; pts.push([rN + (Rh - er - rN) * Math.pow(f, 1.35), coneB + (-rim - coneB) * f]); }
+  for (let i = 1; i <= 24; i++) { const a = -Math.PI / 2 + i / 24 * Math.PI / 2; pts.push([Rh - er + er * Math.cos(a), -rim + er + er * Math.sin(a)]); }
+  for (let i = 1; i <= 8; i++) pts.push([Rh, -rim + er + (rim - 2 * er) * i / 8]);
+  for (let i = 1; i <= 24; i++) { const a = i / 24 * Math.PI / 2; pts.push([Rh - er + er * Math.cos(a), -er + er * Math.sin(a)]); }
+  for (let i = 1; i <= 12; i++) pts.push([Rh - er + (r0 - Rh + er) * i / 12, 0]);
+  // round off the one crease (cone into the lower edge) with a few passes of corner cutting, keeping the ends
+  let pl = pts; for (let it = 0; it < 3; it++) { const q2 = [pl[0]]; for (let i = 0; i < pl.length - 1; i++) { const [x0, y0] = pl[i], [x1, y1] = pl[i + 1]; q2.push([x0 * .75 + x1 * .25, y0 * .75 + y1 * .25], [x0 * .25 + x1 * .75, y0 * .25 + y1 * .75]); } q2.push(pl[pl.length - 1]); pl = q2; }
+  const pn = pl.map((p, i) => { const A = pl[Math.max(0, i - 1)], B = pl[Math.min(pl.length - 1, i + 1)], dr = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dr, dy) || 1; return [dy / l, -dr / l]; });
+  const turned = gridGeo(Math.round(160 * q), pl.length - 1, (u, v) => {
+    const k = Math.round(v * (pl.length - 1)), [r, y] = pl[k], [nr, ny] = pn[k], t = u * TAU, c = Math.cos(t), sn = Math.sin(t);
+    return [c * r, y, sn * r, c * nr, ny, sn * nr];
+  });
+  // --- the cross recess: a small distance-field puck that fills the hole in the flat top (its walls sit inside the head)
+  const shell = (x, y, z) => { const r = Math.hypot(x, z), disc = Math.max(r - Rh, Math.abs(y + rim / 2) - rim / 2), f = clamp((y - coneB) / (-rim - coneB), 0, 1), rr = rc + (Rh - .02 - rc) * Math.pow(f, 1.35); return Math.min(disc, Math.max((r - rr) * .7, coneB - y, y + rim * .5)); };
+  const puckD = (x, y, z) => {
+    const r = Math.hypot(x, z);
+    let d = Math.max(y + .0006, r - (r0 + .012), shell(x, y, z) + .004);
     const cross = Math.min(box2(x, z, Larm, w), box2(z, x, Larm, w), (Math.abs(x) + Math.abs(z) - w * 2.5) * .7071) - .004;
     const dep = Math.min(D0, Math.max((Larm - Math.abs(x)) * 1.1, (Larm - Math.abs(z)) * 1.1, (w * 2.4 - r) * 1.4));
-    d = smax(d, -Math.max(cross, -dep - y), .012);
-    return d;
+    return smax(d, -Math.max(cross, -dep - y), .012);
   };
-  const NB = Math.round(110 * q), BB = Rh + .04, oy = -.2;
-  const head = fieldMesh(NB, BB, (D, N, wd) => { for (let zi = 0; zi < N; zi++) for (let yi = 0; yi < N; yi++) for (let xi = 0; xi < N; xi++) D[xi + yi * N + zi * N * N] = -headD(wd(xi), wd(yi) + oy, wd(zi)); });
+  const NB = Math.round(128 * q), BB = r0 + .04, oy = -.12;
+  const head = fieldMesh(NB, BB, (D, N, wd) => { for (let zi = 0; zi < N; zi++) for (let yi = 0; yi < N; yi++) for (let xi = 0; xi < N; xi++) D[xi + yi * N + zi * N * N] = -puckD(wd(xi), wd(yi) + oy, wd(zi)); });
   head.translate(0, oy, 0);
-  // --- shank: one revolved surface, radius R(angle, y)
-  const prof = x => { x -= Math.floor(x); const a = Math.abs(x - .5) / .36; return a >= 1 ? 0 : Math.pow(Math.cos(a * Math.PI / 2), .75); };
+  // --- shank: radius R(angle, y). The mesh runs along the helix itself (each grid row is one turn of the thread at
+  // a fixed point of its profile), so the thread flanks, crest and root come out perfectly smooth with no stair-steps.
   const sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+  const prof = x => { x -= Math.floor(x); const a = Math.abs(x - .5) / .36; return a >= 1 ? 0 : Math.pow(sm(1 - a), .6); };
   const R = (t, y) => {
-    const fromTip = y - yEnd, core = rc * sm(clamp(fromTip / tipL, 0, 1)) * (.92 + .08 * clamp(fromTip / tipL, 0, 1)) + .002;
+    const fromTip = Math.max(0, y - yEnd), core = rc * sm(clamp(fromTip / tipL, 0, 1)) * (.92 + .08 * clamp(fromTip / tipL, 0, 1)) + .002;
     const hIn = sm(clamp((yT0 - y) / (P * 1.2), 0, 1)), hTip = .35 + .65 * sm(clamp(fromTip / (tipL * 1.3), 0, 1));
     const h = (rT - rc) * hIn * hTip * Math.min(1, fromTip / .04);
     return core + h * prof(y / P + t / TAU);
   };
-  const NU = Math.round(96 * q), NV = Math.round((yS - yEnd) / P * 30 * q);
+  const yTop = yS + P, KP = Math.round(48 * q), NU = Math.round(128 * q), NV = Math.ceil((yTop - yEnd) / P) * KP;
   const shank = gridGeo(NU, NV, (u, v) => {
-    const t = u * TAU, y = yS - v * (yS - yEnd), r = R(t, y), e = 1e-4, c = Math.cos(t), sn = Math.sin(t);
+    const t = u * TAU, y = Math.max(yEnd, yTop - v * NV / KP * P - u * P), r = R(t, y), e = 1e-4, c = Math.cos(t), sn = Math.sin(t);
     const drt = (R(t + e, y) - R(t - e, y)) / (2 * e), dry = (R(t, y + e) - R(t, y - e)) / (2 * e);
     const dt = new V3(-sn * r + c * drt, 0, c * r + sn * drt), dy = new V3(c * dry, 1, sn * dry), n = dt.cross(dy).normalize();
     if (n.x * c + n.z * sn < 0) n.negate();
+    if (y <= yEnd + 1e-6) n.set(0, -1, 0);
     return [c * r, y, sn * r, n.x, n.y, n.z];
   });
-  return merge([head, shank]);
+  return merge([turned, head, shank]);
 });
 // path through points, evaluated by arc length (for wires built from straight runs and arcs)
 function pathFn(pts) {
@@ -1164,7 +1178,7 @@ function setShape(id) {
   const o = S.objects[0], up = SH[id].up ? { rot: [0, 0, 0] } : {};
   if (!o) { addObjects([{ shape: id, ...up }], true); return; }
   if (o.shape === id) return;
-  Object.assign(o, { shape: id, amount: .5, thick: .5, pos: [0, 0, 0], ...up }); buildVisual(o); sel = o.id; attachGizmo(); renderEditor(); commit();
+  Object.assign(o, { shape: id, amount: .5, thick: .5, pos: [0, 0, 0], ...up }); buildVisual(o); sel = o.id; attachGizmo(); renderList(); renderEditor(); commit();
   if (S.autofit) refit(true, true);
 }
 $('modelFile').addEventListener('change', e => { addModelFiles(e.target.files); e.target.value = ''; });
