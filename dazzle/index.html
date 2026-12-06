@@ -97,8 +97,7 @@ body.nopanel #show{display:block}
   <header class="ph"><b>Dazzle</b>
     <span class="hist"><button id="back" title="Previous pattern (←)">↶ Back</button></span>
     <button id="hide" title="Hide the panel">Hide <kbd>H</kbd></button>
-    <div class="pbar"><button id="new" class="pri" title="New random pattern (Space)">New pattern</button>
-      <label for="seed" class="pl0">Seed</label><input type="number" id="seed" inputmode="numeric"></div>
+    <div class="pbar"><button id="new" class="pri" title="New random pattern (Space)">New pattern</button></div>
   </header>
 
   <div class="sub">Layout</div>
@@ -117,7 +116,7 @@ body.nopanel #show{display:block}
   <div class="sub">Export</div>
   <div class="row full"><label for="fmt">Size</label><select id="fmt"></select></div>
   <div class="ex"><button class="pri" id="dl">Download PNG</button></div>
-  <p class="note"><kbd>Space</kbd> new pattern · <kbd>←</kbd> back · <kbd>H</kbd> hide panel. The same seed and settings always make the same image, at any size.</p>
+  <p class="note"><kbd>Space</kbd> new pattern · <kbd>←</kbd> back · <kbd>H</kbd> hide panel. Every pattern exports identically at any size.</p>
 </aside>
 
 <div class="ov" id="ov" role="dialog" aria-label="Full-resolution image">
@@ -239,7 +238,7 @@ document.querySelectorAll('.wks').forEach(w=>{
 });
 
 function sync(){
-  $('seed').value=st.seed;$('fmt').value=st.fmt;$('ink').value=st.ink;$('paper').value=st.paper;
+  $('fmt').value=st.fmt;$('ink').value=st.ink;$('paper').value=st.paper;
   SL.forEach(([,id,,mn,mx,,,fm])=>{const inp=$('s_'+id);inp.value=st[id];$('v_'+id).textContent=fm(+st[id]);
     const k=Math.round((st[id]-mn)/(mx-mn)*(NB-1));[...inp.nextElementSibling.children].forEach((b,i)=>b.classList.toggle('on',i<=k))});
   document.querySelectorAll('[data-p]').forEach(b=>{const p=PRE[b.dataset.p];b.classList.toggle('on',p[0]===st.ink&&p[1]===st.paper)});
@@ -284,12 +283,11 @@ function back(){if(hist.length)set('seed',hist.pop(),1)}
 const togglePanel=()=>{document.body.classList.toggle('nopanel');setTimeout(later,280)};
 
 SL.forEach(([,id])=>$('s_'+id).addEventListener('input',e=>set(id,+e.target.value)));
-$('seed').addEventListener('change',e=>{const v=parseInt(e.target.value,10);if(!isNaN(v)){hist.push(st.seed);set('seed',Math.abs(v),1)}else sync()});
 $('new').onclick=newSeed;$('back').onclick=back;$('hide').onclick=togglePanel;$('show').onclick=togglePanel;
 $('fmt').onchange=e=>set('fmt',+e.target.value,1);
 $('ink').oninput=e=>set('ink',e.target.value);$('paper').oninput=e=>set('paper',e.target.value);
 document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=PRE[b.dataset.p];st.ink=p[0];set('paper',p[1],1)});
-addEventListener('keydown',e=>{if(e.target.closest('input[type=number],select')||e.metaKey||e.ctrlKey)return;
+addEventListener('keydown',e=>{if(e.target.closest('select')||e.metaKey||e.ctrlKey)return;
   if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();newSeed()}
   else if(e.key==='ArrowLeft'&&!e.target.closest('input'))back();
   else if(e.key==='h'||e.key==='H')togglePanel()});
