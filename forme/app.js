@@ -313,7 +313,7 @@ function bitGeo(q, yBot = -8) {
   const smax = (a, b, k) => -smin(-a, -b, k);
   const sdf = (x, y, z) => { // tip at the origin pointing up (+y), body below
     const h = -y, r = Math.hypot(x, z), ax = Math.abs(x), az = Math.abs(z);
-    const outer = smax(smax((r - h * tA) * cA, r - Rb, .04), y + .014, .03);
+    const outer = smax(smax((r - h * tA) * cA, r - Rb, .04), y + .2, .025); // blunt, flat-topped point as on the reference bit
     const wing = Math.min(ax, az) - (.03 + Math.max(0, h) * .04);
     // flute floor: diagonal distance with a hollow so the floor is concave, ground like a real bit
     const sd = (ax + az) * .7071 - 1.1 * (ax - az) * (ax - az), core = (sd - (.005 + Math.max(0, h) * tF)) * .8;
@@ -331,11 +331,9 @@ function bitGeo(q, yBot = -8) {
     const nx = sdf(x + e, y, z) - sdf(x - e, y, z), ny = sdf(x, y + e, z) - sdf(x, y - e, z), nz = sdf(x, y, z + e) - sdf(x, y, z - e), l = Math.hypot(nx, ny, nz) || 1;
     Nn.setXYZ(i, nx / l, ny / l, nz / l);
   }
-  // body: plain shank, a stepped-out collar with a groove, then off the bottom of the picture
-  const Rc = Rb * 1.1, c = .012, pr = [[0, yBot], [Rc, yBot], [Rc, -2.75], [Rc - .025, -2.73], [Rc - .025, -2.67], [Rc, -2.65], [Rc, -2.15 - c]];
-  for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI / 2; pr.push([Rc - c + c * Math.cos(a), -2.15 - c + c * Math.sin(a)]); }
-  pr.push([Rb + .02, -2.15], [Rb, -2.13], [Rb, -Hj + .03]); pr.forEach(q => { if (q[1] > -2.14) q[0] += .0006; }); // overlaps the field mesh slightly, hiding its capped edge
-  const body = lathe(pr, Math.round(160 * q));
+  // body: one plain, perfectly straight round shaft running out of the bottom of the picture
+  const pr = [[0, yBot], [Rb + .0006, yBot], [Rb + .0006, -Hj + .03]]; // overlaps the field mesh slightly, hiding its capped edge
+  const body = lathe(pr, Math.round(160 * q)); body.computeVertexNormals(); { const n = body.attributes.normal, P = body.attributes.position; for (let i = 0; i < n.count; i++) { if (P.getY(i) > yBot + 1e-4) { const x = P.getX(i), z = P.getZ(i), l = Math.hypot(x, z) || 1; n.setXYZ(i, x / l, 0, z / l); } } }
   return merge([g, body]);
 }
 function screwBitGeo(o) {
