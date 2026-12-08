@@ -239,19 +239,21 @@ def('nut', 'Hex nut', 'Hole size', 'Height', o => {
   }));
   return merge(parts);
 });
-def('screw', 'Wood screw', 'Length', 'Head size', o => {
+def('screw', 'Wood screw', 'Length', 'Head size', o => screwGeo(o));
+// the screw builder takes optional proportions (k) so the screw-and-bit rig can use a slimmer, finer-threaded screw
+function screwGeo(o, k = {}) {
   // Phillips wood screw, axis along y, head up: a flat disc head with a short straight rim and a cone underneath,
   // a cross recess with sloping floors, a plain neck, then a sharp-crested coarse thread that keeps going right
   // down the tapering point. Proportions taken from the reference screenshots (head = 1 unit across).
-  const q = o.q || 1, Rh = .42 + o.thick * .16, rim = .12, coneB = -.42, rc = .137, rT = .205, P = .125;
-  const Lt = 1.6 + o.amount * 1.6, yS = -.4, yT0 = -.64, yEnd = yT0 - Lt, tipL = .5;
+  const q = o.q || 1, Rh = k.Rh ?? .42 + o.thick * .16, rim = k.rim ?? .12, coneB = k.coneB ?? -.42, rc = k.rc ?? .137, rT = k.rT ?? .205, P = k.P ?? .125;
+  const Lt = k.Lt ?? 1.6 + o.amount * 1.6, yS = k.yS ?? -.4, yT0 = k.yT0 ?? -.64, yEnd = yT0 - Lt, tipL = k.tipL ?? .5;
   // --- head: cross recess sizes
   const Larm = Rh * .6, w = Rh * .14, D0 = .22;
   const box2 = (a, b, ha, hb) => { const dx = Math.abs(a) - ha, dy = Math.abs(b) - hb; return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0); };
   const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * .25; };
   // --- head outside: one turned (lathe) profile, so the underside cone, rim and top edge are perfectly smooth.
   // Neck -> cone (meets the neck tangentially) -> rounded lower edge -> straight rim -> rounded top edge -> flat top.
-  const er = .025, r0 = Larm + .045, rN = rc + .002, pts = [];
+  const er = Math.min(.025, rim * .36), r0 = Larm + .045, rN = rc + .002, pts = [];
   for (let i = 0; i <= 160; i++) { const f = i / 160; pts.push([rN + (Rh - er - rN) * Math.pow(f, 1.35), coneB + (-rim - coneB) * f]); }
   for (let i = 1; i <= 24; i++) { const a = -Math.PI / 2 + i / 24 * Math.PI / 2; pts.push([Rh - er + er * Math.cos(a), -rim + er + er * Math.sin(a)]); }
   for (let i = 1; i <= 8; i++) pts.push([Rh, -rim + er + (rim - 2 * er) * i / 8]);
@@ -286,7 +288,7 @@ def('screw', 'Wood screw', 'Length', 'Head size', o => {
     const h = (rT - rc) * hIn * hTip * Math.min(1, fromTip / .04);
     return core + h * prof(y / P + t / TAU);
   };
-  const yTop = yS + P, KP = Math.round(48 * q), NU = Math.round(128 * q), NV = Math.ceil((yTop - yEnd) / P) * KP;
+  const yTop = yS + P, KP = Math.round((k.KP ?? 48) * q), NU = Math.round(128 * q), NV = Math.ceil((yTop - yEnd) / P) * KP;
   const shank = gridGeo(NU, NV, (u, v) => {
     const t = u * TAU, y = Math.max(yEnd, yTop - v * NV / KP * P - u * P), r = R(t, y), e = 1e-4, c = Math.cos(t), sn = Math.sin(t);
     const drt = (R(t + e, y) - R(t - e, y)) / (2 * e), dry = (R(t, y + e) - R(t, y - e)) / (2 * e);
@@ -296,7 +298,74 @@ def('screw', 'Wood screw', 'Length', 'Head size', o => {
     return [c * r, y, sn * r, n.x, n.y, n.z];
   });
   return merge([turned, head, shank]);
-});
+}
+// ---- Screw and bit: a two-part rig. A black countersunk Phillips screw hangs head down; a chrome Phillips driver bit
+// rises into its cross recess and drives it. Parts are built in "head units" (head 1 across, recess face at y = 0) and
+// scaled by RIG_K; the frame is centred on the gap below the head, so the shank and the bit run out of the picture.
+const RIG_K = .87, RIG_Y0 = -.9;
+const BIT = { Rb: .4, tA: Math.tan(22 * Math.PI / 180), Larm: .3 };
+BIT.tE = BIT.Larm * .96 / BIT.tA; // how far the tip sits above the recess face once it is seated
+function bitGeo(q, yBot = -8) {
+  // the tip (wings, flutes, point) is a distance field meshed by marching cubes, with normals taken from the field's
+  // gradient; the plain body below the flutes is turned, so it is perfectly round
+  const { Rb, tA } = BIT, cA = Math.cos(Math.atan(tA)), LF = 1.4, tF = Rb / LF, Hj = LF + .14;
+  const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
+  const smax = (a, b, k) => -smin(-a, -b, k);
+  const sdf = (x, y, z) => { // tip at the origin pointing up (+y), body below
+    const h = -y, r = Math.hypot(x, z), ax = Math.abs(x), az = Math.abs(z);
+    const outer = smax(smax((r - h * tA) * cA, r - Rb, .04), y + .014, .03);
+    const wing = Math.min(ax, az) - (.03 + Math.max(0, h) * .04);
+    // flute floor: diagonal distance with a hollow so the floor is concave, ground like a real bit
+    const sd = (ax + az) * .7071 - 1.1 * (ax - az) * (ax - az), core = (sd - (.005 + Math.max(0, h) * tF)) * .8;
+    return smax(outer, smin(wing, core, .035), .022);
+  };
+  const N = Math.round(160 * q), B = .83, oy = -.78;
+  const g = fieldMesh(N, B, (D, N, wd) => { for (let zi = 0; zi < N; zi++) for (let yi = 0; yi < N; yi++) { const y = wd(yi) + oy; for (let xi = 0; xi < N; xi++) D[xi + yi * N + zi * N * N] = -Math.max(sdf(wd(xi), y, wd(zi)), -Hj - y); } });
+  g.translate(0, oy, 0);
+  const P = g.attributes.position, Nn = g.attributes.normal, e = 1e-3;
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+    if (y < -Hj + .004) { Nn.setXYZ(i, 0, -1, 0); continue; }
+    const rr = Math.hypot(x, z);
+    if (-y > LF + .06 && Math.abs(rr - Rb) < .015) { P.setXYZ(i, x / rr * Rb, y, z / rr * Rb); Nn.setXYZ(i, x / rr, 0, z / rr); continue; } // plain body: exact cylinder, so it meets the turned part with no seam
+    const nx = sdf(x + e, y, z) - sdf(x - e, y, z), ny = sdf(x, y + e, z) - sdf(x, y - e, z), nz = sdf(x, y, z + e) - sdf(x, y, z - e), l = Math.hypot(nx, ny, nz) || 1;
+    Nn.setXYZ(i, nx / l, ny / l, nz / l);
+  }
+  // body: plain shank, a stepped-out collar with a groove, then off the bottom of the picture
+  const Rc = Rb * 1.1, c = .012, pr = [[0, yBot], [Rc, yBot], [Rc, -2.75], [Rc - .025, -2.73], [Rc - .025, -2.67], [Rc, -2.65], [Rc, -2.15 - c]];
+  for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI / 2; pr.push([Rc - c + c * Math.cos(a), -2.15 - c + c * Math.sin(a)]); }
+  pr.push([Rb + .02, -2.15], [Rb, -2.13], [Rb, -Hj + .03]); pr.forEach(q => { if (q[1] > -2.14) q[0] += .0006; }); // overlaps the field mesh slightly, hiding its capped edge
+  const body = lathe(pr, Math.round(160 * q));
+  return merge([g, body]);
+}
+function screwBitGeo(o) {
+  const q = o.q || 1, Rh = .5;
+  // screw: countersunk head with a thin rim, a long plain shank and a fine thread running out of the top of the frame
+  const sc = screwGeo(o, { Rh, rim: .05, coneB: -.32, rc: .225, rT: .25, P: .05, yS: -.3, yT0: -.3 - .55 - o.amount * .5, Lt: 1.6, tipL: .3, KP: 22 });
+  sc.rotateZ(Math.PI); // head down
+  const bit = bitGeo(q);
+  for (const g of [sc, bit]) g.scale(RIG_K, RIG_K, RIG_K);
+  // the combined mesh is only used for picking and sparkles; the visual is built from the two parts
+  const all = merge([sc.clone().translate(0, -RIG_Y0 * RIG_K, 0), bit.clone().translate(0, (BIT.tE - RIG_Y0) * RIG_K, 0)]);
+  all.computeBoundingSphere(); all.userData.parts = [sc, bit];
+  // library thumbnail: a short screw seated on a short bit, so the pair reads at a small size
+  if (q < 1) { const ts = screwGeo(o, { Rh, rim: .05, coneB: -.32, rc: .225, rT: .25, P: .07, yS: -.3, yT0: -.55, Lt: .5, tipL: .25, KP: 10 }); ts.rotateZ(Math.PI); const tb = bitGeo(q, -1.9); tb.translate(0, BIT.tE, 0); all.userData.thumb = finalize(merge([ts, tb])); }
+  return all;
+}
+def('screwbit', 'Screw and bit', 'Shank length', null, screwBitGeo);
+SH.screwbit.rig = true; SH.screwbit.anim = 'drive'; SH.screwbit.rot = [-15, 0, 0];
+// pose of the rig at loop phase u (0..1): bit height (tip, head units relative to the seated position), bit and screw
+// turn, and how far the whole assembly has risen. 'drive' runs approach -> seat -> one full turn -> withdraw.
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, easeOut = t => 1 - Math.pow(1 - t, 3), easeIn = t => t * t * t;
+function rigPose(u, drive) {
+  if (!drive) return { bitY: 0, bitA: 0, scA: 0, rise: 0 };
+  const seg = (a, b) => clamp((u - a) / (b - a), 0, 1), DROP = -1.4, RISE = .34;
+  const ap = seg(0, .16), dr = seg(.2, .8), wd = seg(.83, 1);
+  let bitY = DROP * (1 - easeOut(ap)), bitA = -Math.PI / 4 * (1 - easeOut(ap)), scA = 0, rise = 0;
+  const turn = ease(dr) * TAU; bitA += turn; scA = turn; rise = RISE * ease(dr);
+  if (wd > 0) { bitY = DROP * easeIn(wd); rise = RISE * (1 - ease(wd)); bitA -= Math.PI / 4 * ease(wd); } // ends where the approach starts, so the loop is seamless
+  return { bitY, bitA, scA, rise };
+}
 // path through points, evaluated by arc length (for wires built from straight runs and arcs)
 function pathFn(pts) {
   const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + pts[i].distanceTo(pts[i - 1])); const T = L[L.length - 1];
@@ -446,8 +515,8 @@ const geoCache = new Map();
 function getGeo(o, lo) {
   const key = [o.shape, o.amount.toFixed(3), o.thick.toFixed(3), o.seed.toFixed(4), lo ? 1 : 0].join('|');
   if (geoCache.has(key)) return geoCache.get(key);
-  const g = finalize((SH[o.shape] || SH.sphere).make({ ...o, q: lo ? .55 : 1 }));
-  if (geoCache.size > 60) { const k = geoCache.keys().next().value; geoCache.get(k).dispose(); geoCache.delete(k); }
+  const sh = SH[o.shape] || SH.sphere, raw = sh.make({ ...o, q: lo ? .55 : 1 }), g = sh.rig ? raw : finalize(raw);
+  if (geoCache.size > 60) { const k = geoCache.keys().next().value, old = geoCache.get(k); old.dispose(); (old.userData.parts || []).forEach(p => p.dispose()); geoCache.delete(k); }
   geoCache.set(key, g); return g;
 }
 
@@ -464,6 +533,7 @@ const FIN = {
   stone: { name: 'Weathered stone', color: '#c4c1ba', fxLabel: 'Roughness' },
   chrome: { name: 'Liquid chrome', color: '#ffffff', fxLabel: 'Blur' },
   steel: { name: 'Polished steel', color: '#e4e6ea', fxLabel: 'Roughness' },
+  black: { name: 'Black chrome', color: '#101114', fxLabel: 'Roughness', fx: .1 },
   neon: { name: 'Neon-rim chrome', color: '#3dff6e', fxLabel: 'Rim glow' },
   prism: { name: 'Prism acrylic', color: '#ffffff', fxLabel: 'Rainbow split' },
   holo: { name: 'Holo frosted glass', color: '#ffffff', fxLabel: 'Holo colour' },
@@ -590,6 +660,7 @@ function neonMat(color, fx) {
   };
   m.customProgramCacheKey = () => 'neon2'; return m;
 }
+const bitMat = () => new THREE.MeshPhysicalMaterial({ color: '#dfe2e7', metalness: 1, roughness: .1, clearcoat: .4, clearcoatRoughness: .08, envMapIntensity: 1.25 });
 function makeMaterial(fin, color, fx) {
   switch (fin) {
     case 'glass': return glassMat(color, fx, { disp: .004 + fx * .03, dispersion: 1 + fx * 4, gain: 1.3 });
@@ -601,6 +672,7 @@ function makeMaterial(fin, color, fx) {
     case 'stone': return stoneMat(color, fx);
     case 'chrome': return new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness: .01 + fx * .16, clearcoat: 1, clearcoatRoughness: .02, envMapIntensity: 1.2 });
     case 'steel': return new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness: .13 + fx * .3, clearcoat: .25, clearcoatRoughness: .25, envMapIntensity: 1.1 });
+    case 'black': return new THREE.MeshPhysicalMaterial({ color, metalness: .55, roughness: .05 + fx * .3, clearcoat: 1, clearcoatRoughness: .02 + fx * .1, envMapIntensity: 1.3 });
     case 'neon': return neonMat(color, fx);
     case 'prism': return glassMat(color, fx, { disp: .05 + fx * .22, bend: 2.4, keep: .3, gain: 1.6, specks: .8, dispersion: 6 + fx * 14 });
     case 'holo': return glassMat(color, fx, { disp: .03 + fx * .1, rough: .2, matRough: .3, bend: 1.6, keep: .55, gain: 1.15, specks: .35, holo: .3 + fx * .4, milk: .1, rough: .32, dispersion: 4 + fx * 8, keep: .7, gain: 1.4 });
@@ -625,6 +697,7 @@ const STYLES = {
   thorns: LT({ name: 'Chrome Thorns', fin: 'chrome', bg: ['linear', '#1b2470', '#3f6ed8', '#8fd0f5'], grain: .42, gsize: 1.6, vig: .1, sparkles: true, exposure: 1.0, envI: .85, glow: .35, glowThr: 1.1, glowR: .3, sw: 'radial-gradient(circle at 45% 45%,#fff 0,#c9d4ff 8%,#ff8fd8 12%,transparent 14%),linear-gradient(#1b2470,#3f6ed8 55%,#8fd0f5)' }),
   flames: LT({ name: 'Chrome Flames', fin: 'chrome', bg: ['glow', '#f2121c', '#ffd21a'], grain: .22, gsize: 1.3, vig: 0, sparkles: true, exposure: 1.0, envI: .8, glow: .55, glowThr: 1.15, glowR: .6, sw: 'radial-gradient(ellipse at 50% 55%,#e8f6ff 0,#7cc8ff 12%,#c0581a 20%,transparent 24%),linear-gradient(#f2121c 65%,#ff7a1a 88%,#ffd21a)' }),
   candy: LT({ name: 'Candy Chrome', fin: 'chrome', bg: ['solid', '#000000'], grain: 0, vig: 0, sparkles: false, exposure: 1.0, envI: 1, sw: 'radial-gradient(circle at 50% 50%,#000 0 22%,transparent 23%),conic-gradient(from 200deg,#ff2a8c,#25e05a,#1f6cff,#ff2a8c)' }),
+  workshop: LT({ name: 'Workshop', fin: 'black', bg: ['diag', '#5d626d', '#30333a', '#16171b'], grain: .1, gsize: 1.1, vig: .3, sparkles: false, exposure: 1.0, envI: 1, sw: 'radial-gradient(circle at 50% 40%,#c9ccd2 0 9%,#101114 10% 24%,transparent 25%),linear-gradient(45deg,#5d626d,#30333a 50%,#16171b)' }),
   steel: LT({ name: 'Studio Steel', fin: 'steel', bg: ['radial', '#4c4c4c', '#232323'], grain: .16, gsize: 1.2, vig: .4, sparkles: false, exposure: 1.0, envI: 1, glow: .12, glowThr: 1.2, glowR: .35, sw: 'radial-gradient(circle at 50% 35%,#f4f4f4 0,#9a9a9a 9%,#3a3a3a 11%,#4a4a4a 40%,#232323 75%)' }),
   slime: LT({ name: 'Neon Slime', fin: 'neon', bg: ['linear', '#0d051c', '#051c52', '#187b78'], grain: .1, vig: .12, sparkles: false, exposure: 1.0, envI: .62, glow: .3, glowThr: .9, glowR: .3, sw: 'radial-gradient(circle at 50% 50%,#05040f 0 16%,#3dff6e 17% 19%,#e8e4f4 21%,#3b3550 27%,#3dff6e 29%,transparent 31%),linear-gradient(#05040f,#10285e 50%,#1c7a90)' }),
 };
@@ -632,6 +705,7 @@ function bgTexture(b) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const g = c.getContext('2d'), mix = (x, y, t) => '#' + new THREE.Color(x).lerp(new THREE.Color(y), t).getHexString();
   if (b[0] === 'solid') { g.fillStyle = b[1]; g.fillRect(0, 0, 1024, 1024); }
   else if (b[0] === 'linear') { const gr = g.createLinearGradient(0, 0, 0, 1024), st = b.slice(1).filter(Boolean); st.forEach((col, i) => gr.addColorStop(i / Math.max(1, st.length - 1), col)); g.fillStyle = gr; g.fillRect(0, 0, 1024, 1024); }
+  else if (b[0] === 'diag') { const gr = g.createLinearGradient(0, 1024, 1024, 0), st = b.slice(1).filter(Boolean); st.forEach((col, i) => gr.addColorStop(i / Math.max(1, st.length - 1), col)); g.fillStyle = gr; g.fillRect(0, 0, 1024, 1024); }
   else if (b[0] === 'radial') { const gr = g.createRadialGradient(512, 440, 40, 512, 512, 760); gr.addColorStop(0, b[1]); gr.addColorStop(1, b[2]); g.fillStyle = gr; g.fillRect(0, 0, 1024, 1024); }
   else if (b[0] === 'glow') { let gr = g.createLinearGradient(0, 0, 0, 1024); gr.addColorStop(0, b[1]); gr.addColorStop(.7, b[1]); gr.addColorStop(.9, mix(b[1], b[2], .55)); gr.addColorStop(1, b[2]); g.fillStyle = gr; g.fillRect(0, 0, 1024, 1024);
     g.save(); g.translate(512, 1060); g.scale(2.2, 1); gr = g.createRadialGradient(0, 0, 0, 0, 0, 300); gr.addColorStop(0, b[2]); gr.addColorStop(1, b[2] + '00'); g.fillStyle = gr; g.fillRect(-512, -400, 1024, 400); g.restore(); }
@@ -683,6 +757,14 @@ function envScene(key) {
     }
     g.setAttribute('color', new THREE.BufferAttribute(C, 3)); s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
   }
+  else if (key === 'workshop') {
+    // tall soft strips either side and a narrow one in front draw the long highlights down the shank and the bit;
+    // a pale grey floor lifts the underside, everything else is the dark blue-grey of the backdrop
+    s.background = new THREE.Color('#25272c');
+    add(16, 16, [0, 0, 8], '#2a2c31', 1); add(16, 16, [0, -7, 0], '#7a7e87', 1.3); add(16, 16, [0, 7, 0], '#44474f', 1); add(16, 16, [0, 0, -8], '#3a3d44', 1);
+    add(6, 16, [7, 0, 1.5], '#a4a8b0', 1.9); add(5, 16, [-7, 0, -.5], '#767a83', 1.4);
+    add(1.1, 16, [-4.2, 0, 5.4], '#ffffff', 5); add(.5, 16, [4.6, 0, 4.8], '#ffffff', 2.4); add(8, 2, [0, 6.5, 3], '#ffffff', 1);
+  }
   else if (key === 'steel') { s.background = new THREE.Color('#3a3a3a'); add(9, 6, [0, 7, 1], '#ffffff', 2.6); add(1.1, 11, [-6, 0, 2], '#ffffff', 5); add(1.1, 11, [6, 0, -1], '#ffffff', 3.2); add(.6, 9, [2, 0, 6.5], '#ffffff', 3); add(12, 12, [0, -7, 0], '#141414', 1); add(6, 6, [0, 1, -7], '#6a6a6a', 1); add(3, 3, [-4, -3, 5], '#9a9a9a', 1); }
   else if (key === 'resin') { s.background = new THREE.Color('#8a8c8b'); add(10, 10, [0, 7, 1], '#ffffff', 2.4); add(6, 6, [-6, 2, 4], '#ffffff', 1.6); add(6, 6, [6, 0, 3], '#ffffff', .8); add(14, 14, [0, -6, 0], '#8a8c8b', 1); add(10, 10, [0, 0, -7], '#9a9c9b', 1); }
   else { s.background = new THREE.Color('#eef1fb'); add(10, 10, [0, 7, 0], '#ffffff', 2.5); add(10, 10, [0, 0, 7], '#ffffff', 1.5); }
@@ -690,7 +772,9 @@ function envScene(key) {
 }
 
 /* =================== state =================== */
-const ANIMS = { turn: 'Turntable', none: 'None', sway: 'Sway', spin: 'Spin', float: 'Float', spinfloat: 'Spin + float', tumble: 'Tumble', wobble: 'Wobble', pulse: 'Pulse', orbit: 'Orbit', bounce: 'Bounce' };
+const ANIMS = { turn: 'Turntable', step: 'Step turn', spin: 'Spin', flip: 'Flip', sway: 'Sway', rock: 'Rock', float: 'Float', spinfloat: 'Spin + float', bounce: 'Bounce', jelly: 'Jelly', pulse: 'Pulse', wobble: 'Wobble', tumble: 'Tumble', orbit: 'Orbit', pendulum: 'Pendulum', none: 'Still', drive: 'Screw drive' };
+const DIR_ANIMS = new Set(['turn', 'step', 'spin', 'flip', 'spinfloat', 'tumble', 'orbit']), AXIS_ANIMS = new Set(['spin', 'spinfloat', 'flip']);
+const ANIM_NOTES = { turn: 'A steady turn about the upright axis, leaning back by the tilt.', step: 'Turns a quarter at a time, pausing between steps.', spin: 'A steady spin about the chosen axis.', flip: 'Pauses, then flips over a full turn with a small hop.', sway: 'Turns gently left and right.', rock: 'Rocks from side to side like a rocking chair.', float: 'Drifts up and down as if floating.', spinfloat: 'Spins while drifting up and down.', bounce: 'Bounces with a squash on each landing.', jelly: 'Squashes and stretches like jelly.', pulse: 'Swells and shrinks.', wobble: 'Wobbles on the spot.', tumble: 'Tumbles over and over.', orbit: 'Circles round the middle of the frame.', pendulum: 'Swings from a point above, like a pendulum.', none: 'Holds still. Camera orbit still works.', drive: 'The bit rises into the recess, drives the screw one full turn, then pulls away.' };
 function newObj(p = {}) {
   const fin = p.finish || STYLES[S.style].fin;
   return { id: uid(), shape: 'sphere', finish: fin, color: FIN[fin].color, amount: .5, thick: .5, seed: Math.random(), fx: FIN[fin].fx ?? .5, size: 1, pos: [0, 0, 0], rot: [0, 0, 0], anim: 'turn', speed: 1, axis: 'y', phase: Math.random(), ...p, ...(fin === 'fur' && !p.color ? { color: FUR_COLS[Math.random() * FUR_COLS.length | 0] } : {}) };
@@ -710,6 +794,7 @@ const TEMPLATES = {
   'Prism band': { style: 'prism', objs: [T('pipe', 'prism', 1.9, [0, 0, 0], { amount: .2, thick: .58, rot: [62, -28, 18], anim: 'wobble', fx: .7 })] },
   'Candy heart': { style: 'candy', objs: [T('heart', 'chrome', 2.1, [0, 0, 0], { thick: .5, fx: 0, rot: [-12, 0, 0], anim: 'turn' })] },
   'Steel screw': { style: 'steel', objs: [T('screw', 'steel', 2.3, [0, 0, 0], { amount: .5, thick: .5, rot: [-18, 0, 12], anim: 'turn' })] },
+  'Screw drive': { style: 'workshop', fmt: '1080x1920', loop: 5, objs: [T('screwbit', 'black', 1, [0, 0, 0], { color: '#101114', fx: .1, amount: .5, rot: [-15, 0, 0], anim: 'drive', speed: 1, phase: 0 })] },
   'Holo nut': { style: 'holo', objs: [T('nut', 'holo', 1.7, [0, .1, 0], { amount: .45, thick: .45, rot: [-22, 50, 6], anim: 'sway' })] },
   'Frosted asterisk': { style: 'resin', objs: [T('asterisk', 'resin', 1.55, [-1.2, .55, -.6], { color: '#ff3a1e', amount: .6, rot: [-10, 25, 0], anim: 'sway', fx: .25 }), T('capsule', 'resin', 1.4, [1.35, .6, -1.2], { color: '#ffd41a', amount: .35, anim: 'float', fx: .95 }), T('pipe', 'resin', .95, [.35, -.95, .6], { color: '#8a2bff', amount: .55, thick: .45, rot: [8, -35, 0], anim: 'float', fx: .1 })] },
   'Fluffy blob': { style: 'fluffy', objs: [T('blob', 'fur', 1.0, [-1.8, 1.1, 0], { color: '#ffb21a', amount: .6, anim: 'float' }), T('donut', 'fur', .9, [2.0, -1.2, 0], { color: '#7ee03a', rot: [50, 0, 0], anim: 'spin', axis: 'z' }), T('flower', 'fur', .95, [2.1, 1.1, 0], { color: '#ff9a1a', rot: [70, 0, 0], anim: 'spin', axis: 'z' }), T('cross', 'fur', .6, [-.3, 1.8, 0], { color: '#ff3d3d', thick: .8, rot: [10, 20, 30], anim: 'wobble' }), T('sphere', 'fur', .6, [.1, -.1, .4], { color: '#5a2bff', anim: 'pulse' }), T('cage', 'fur', .95, [-2.1, -1.2, 0], { color: '#a23bff', amount: .25, thick: .6, anim: 'tumble' }), T('ring', 'fur', .75, [.6, 1.4, -.5], { color: '#ff6ad5', thick: .5, rot: [-30, 40, 0], anim: 'float' }), T('jack', 'fur', .55, [-.4, -1.6, .3], { color: '#3fd8d0', anim: 'tumble' })] },
@@ -734,7 +819,8 @@ const LAYOUT = { 1: [[0, 0, 0]], 2: [[-1.55, 0, 0], [1.55, 0, 0]], 3: [[-1.7, -.
 function loadTemplate(name, keepStyle) {
   const t = TEMPLATES[name]; if (!keepStyle) applyStyleSettings(t.style);
   if (t.bg) { S.bgMode = t.bg[0]; [S.bg1, S.bg2, S.bg3] = [t.bg[1], t.bg[2] || t.bg[1], t.bg[3] || t.bg[2] || t.bg[1]]; applyEnv(); syncScene(); }
-  S.objects = fitThree(t.objs).map(o => newObj({ ...o, anim: 'turn', phase: o.phase ?? Math.random(), seed: o.seed ?? Math.random(), color: o.color || FIN[o.finish].color }));
+  if (t.fmt) S.fmt = t.fmt; if (t.loop) S.loop = t.loop; if (t.fmt || t.loop) syncScene();
+  S.objects = fitThree(t.objs).map(o => newObj({ ...o, anim: SH[o.shape].rig ? o.anim || SH[o.shape].anim : 'turn', phase: o.phase ?? Math.random(), seed: o.seed ?? Math.random(), color: o.color || FIN[o.finish].color }));
   sel = null; rebuildAll(); commit();
 }
 
@@ -818,7 +904,7 @@ function renderFlat() {
   for (const o of S.objects) { const v = vis.get(o.id); if (!v || !v.mesh) continue; const lit = LIT_HUE.has(o.finish), k = lit ? 'lit' : o.color;
     const mode = lit ? 1 : TEX_TONE.has(o.finish) ? 2 : 0, kk = mode + '|' + o.color;
     let m = flatMats.get(kk); if (!m) { m = flatMat(o.color, mode); flatMats.set(kk, m); }
-    keep.push([v.mesh, v.mesh.material, v.picker.visible]); v.mesh.material = m; }
+    for (const mesh of v.rig ? [v.rig.sc, v.rig.bit] : [v.mesh]) { keep.push([mesh, mesh.material]); mesh.material = m; } }
   const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(); renderer.setClearColor(0x000000, 0);
   if (flatRT.width !== W || flatRT.height !== H) flatRT.setSize(W, H);
   renderer.setRenderTarget(flatRT); renderer.clear(); renderer.render(scene, rcam); renderer.setRenderTarget(null);
@@ -928,6 +1014,7 @@ function buildVisual(o) {
   const lo = o.finish === 'fur', gk = [o.shape, o.amount, o.thick, o.seed, lo].join('|'), mk = [o.finish, o.color, o.fx, gk].join('|');
   if (gk !== v.gk || mk !== v.mk) {
     if (v.mesh) { v.anim.remove(v.mesh); v.mesh.material.dispose(); if (v.mesh.isInstancedMesh) v.mesh.geometry.dispose(); }
+    if (v.rig) { v.anim.remove(v.rig.sc); v.anim.remove(v.rig.bit); v.rig.sc.material.dispose(); v.rig.bit.material.dispose(); v.rig = null; }
     if (v.picker) { v.anim.remove(v.picker); pickers.splice(pickers.indexOf(v.picker), 1); }
     const geo = getGeo(o, lo), mat = makeMaterial(o.finish, o.color, o.fx);
     if (o.finish === 'fur') {
@@ -935,6 +1022,12 @@ function buildVisual(o) {
       g.setAttribute('aLayer', new THREE.InstancedBufferAttribute(layer, 1));
       v.mesh = new THREE.InstancedMesh(g, mat, FUR_N + 1); const I = new THREE.Matrix4(); for (let i = 0; i <= FUR_N; i++) v.mesh.setMatrixAt(i, I);
       v.mesh.frustumCulled = false;
+    } else if (geo.userData.parts) {
+      // two-part rig: the object's finish dresses the screw, the bit is always polished chrome steel
+      const [sg, bg] = geo.userData.parts, sc = new THREE.Mesh(sg, mat), bit = new THREE.Mesh(bg, bitMat());
+      v.mesh = new THREE.Group(); v.mesh.material = { dispose() {}, userData: {} }; v.rig = { sc, bit }; v.anim.add(sc, bit);
+      for (const m of [sc, bit]) m.castShadow = m.receiveShadow = true;
+      v.rig.sc.position.y = -RIG_Y0 * RIG_K; v.rig.bit.position.y = (BIT.tE - RIG_Y0) * RIG_K;
     } else { v.mesh = new THREE.Mesh(geo, mat); v.mesh.castShadow = v.mesh.receiveShadow = true; }
     v.anim.add(v.mesh);
     v.picker = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ visible: false })); v.picker.userData.id = o.id; v.anim.add(v.picker); pickers.push(v.picker);
@@ -959,7 +1052,7 @@ let envKey = '';
 function applyEnv() {
   if (envKey !== S.style) { if (envTex) envTex.dispose(); const es = envScene(S.style); envTex = pmrem.fromScene(es, .03).texture; scene.environment = envTex; envKey = S.style; }
   if (bgTex) bgTex.dispose(); const sp = bgSpec(); bgTex = bgTexture(sp); scene.background = bgTex;
-  document.body.style.background = sp[0] === 'solid' ? sp[1] : sp[0] === 'linear' ? `linear-gradient(${sp.slice(1).filter(Boolean).join(',')})` : sp[0] === 'radial' ? `radial-gradient(circle at 50% 45%,${sp[1]},${sp[2]} 75%)` : sp[0] === 'glow' ? `linear-gradient(${sp[1]} 62%,${sp[2]})` : 'linear-gradient(#0b0820,#22103f)';
+  document.body.style.background = sp[0] === 'solid' ? sp[1] : sp[0] === 'linear' ? `linear-gradient(${sp.slice(1).filter(Boolean).join(',')})` : sp[0] === 'diag' ? `linear-gradient(to top right,${sp.slice(1).filter(Boolean).join(',')})` : sp[0] === 'radial' ? `radial-gradient(circle at 50% 45%,${sp[1]},${sp[2]} 75%)` : sp[0] === 'glow' ? `linear-gradient(${sp[1]} 62%,${sp[2]})` : 'linear-gradient(#0b0820,#22103f)';
   // the FORME title sits on the page background: dark text when that background is light
   const hex = sp.slice(1).filter(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)), lum = c => { const n = parseInt(c.slice(1), 16); return (.2126 * (n >> 16) + .7152 * (n >> 8 & 255) + .0722 * (n & 255)) / 255; };
   document.body.classList.toggle('lightbg', hex.length > 0 && hex.reduce((s, c) => s + lum(c), 0) / hex.length > .6);
@@ -974,19 +1067,30 @@ function animate(tt) {
   for (const o of S.objects) {
     const v = vis.get(o.id); if (!v) continue; const a = v.anim, n = Math.max(1, o.speed | 0), ph = TAU * (n * tt / L + o.phase);
     a.position.set(0, 0, 0); a.rotation.set(0, 0, 0); a.scale.setScalar(1);
-    const spinAng = TAU * n * tt / L + o.phase * TAU;
+    const dir = S.spinDir === -1 ? -1 : 1, spinAng = dir * TAU * n * tt / L + o.phase * TAU;
     switch (o.anim) {
-      case 'turn': { // steady spin about the upright axis, slightly tilted, as on hoffmandesign; the object's own pose rides along
-        _qb.setFromEuler(v.root.rotation); _qs.setFromEuler(_eu.set((S.tilt ?? 13) * Math.PI / 180, -1 + (S.spinDir ?? 1) * TAU * n * (S.turns || 1) * tt / L, 0)); a.quaternion.copy(_qb).invert().multiply(_qs).multiply(_qb); break; }
+      case 'turn': case 'step': { // turn about the upright axis, slightly tilted, as on hoffmandesign; the object's own pose rides along
+        let k = n * (S.turns || 1) * tt / L;
+        if (o.anim === 'step') { k *= 4; const i = Math.floor(k); k = (i + ease(clamp((k - i) / .55, 0, 1))) / 4; }
+        _qb.setFromEuler(v.root.rotation); _qs.setFromEuler(_eu.set((S.tilt ?? 13) * Math.PI / 180, -1 + dir * TAU * k, 0)); a.quaternion.copy(_qb).invert().multiply(_qs).multiply(_qb); break; }
       case 'spin': a.rotation[o.axis] = spinAng; break;
+      case 'flip': { const f = n * tt / L + o.phase, e = ease(clamp((f - Math.floor(f) - .3) / .5, 0, 1)); a.rotation[o.axis] = dir * e * TAU; a.position.y = .18 * Math.sin(Math.PI * e); break; }
+      case 'rock': a.rotation.z = .3 * Math.sin(ph); a.position.x = -.18 * Math.sin(ph); a.position.y = .04 * (1 - Math.cos(2 * ph)); break;
+      case 'jelly': { const q = .11 * Math.sin(ph) + .035 * Math.sin(ph * 3); a.scale.set(1 - q * .55, 1 + q, 1 - q * .55); a.rotation.y = .12 * Math.sin(ph + .8); break; }
+      case 'pendulum': { const th = .42 * Math.sin(ph), Rp = 1.7; a.rotation.z = th; a.position.set(Rp * Math.sin(th), Rp - Rp * Math.cos(th), 0); break; }
       case 'float': a.position.y = .22 * Math.sin(ph); a.rotation.y = .25 * Math.sin(ph + 1); a.rotation.z = .08 * Math.sin(ph * 2); break;
       case 'spinfloat': a.rotation[o.axis] = spinAng; a.position.y = .2 * Math.sin(ph); break;
       case 'tumble': a.rotation.x = spinAng; a.rotation.y = spinAng * 1; a.rotation.z = .3 * Math.sin(ph); break;
       case 'wobble': a.rotation.z = .35 * Math.sin(ph); a.rotation.x = .2 * Math.sin(ph * 2); break;
       case 'sway': a.rotation.y = .38 * Math.sin(ph); a.rotation.x = .06 * Math.sin(ph * 2); break;
       case 'pulse': a.scale.setScalar(1 + .12 * Math.sin(ph)); break;
-      case 'orbit': a.position.set(Math.cos(ph) * .7, .15 * Math.sin(ph * 2), Math.sin(ph) * .7); break;
+      case 'orbit': a.position.set(Math.cos(dir * ph) * .7, .15 * Math.sin(ph * 2), Math.sin(dir * ph) * .7); break;
       case 'bounce': a.position.y = Math.abs(Math.sin(ph / 2)) * .6 - .3; a.scale.set(1, 1 - .08 * Math.cos(ph), 1); break;
+    }
+    if (v.rig) { // the screw-and-bit's own moving parts
+      const f = n * tt / L, p = rigPose(f - Math.floor(f), o.anim === 'drive');
+      v.rig.sc.rotation.y = p.scA; v.rig.sc.position.y = (p.rise - RIG_Y0) * RIG_K;
+      v.rig.bit.rotation.y = p.bitA; v.rig.bit.position.y = (BIT.tE + p.rise + p.bitY - RIG_Y0) * RIG_K;
     }
     const m = v.mesh && v.mesh.material; if (m && m.userData.u) m.userData.u.uShift.value = .12 * Math.sin(TAU * tt / L + o.phase * TAU);
   }
@@ -1018,7 +1122,7 @@ function updateSparkles(tt) {
 
 /* =================== framing: fit the camera to the objects' spin =================== */
 // every shape is normalised to a unit bounding sphere, so a sphere of radius size encloses it at any rotation
-const ANIM_REACH = { float: .24, spinfloat: .22, orbit: .75, bounce: .4, pulse: .13 };
+const ANIM_REACH = { float: .24, spinfloat: .22, orbit: .75, bounce: .4, pulse: .13, jelly: .1, rock: .15, flip: .15, pendulum: .45 };
 function sceneSphere() {
   const sp = S.objects.map(o => { const r = o.size * (1 + (ANIM_REACH[o.anim] || 0) + (o.finish === 'fur' ? .2 : 0)); return [new V3(...o.pos), r]; });
   if (!sp.length) return { c: new V3(), r: 1.5 };
@@ -1116,7 +1220,7 @@ $('styles').addEventListener('click', e => {
   const f = STYLES[S.style].fin; S.objects.forEach((o, i) => { if (o.finish === f) return; o.finish = f; o.fx = FIN[f].fx ?? .5; o.color = f === 'fur' ? FUR_COLS[i % FUR_COLS.length] : f === 'resin' ? RESIN_COLS[i % RESIN_COLS.length] : FIN[f].color; });
   rebuildAll(); commit();
 });
-const TPL_SW = { 'Candy heart': 'conic-gradient(#ff2a8c,#25e05a,#1f6cff,#ff2a8c)', 'Glass scribble': '#3a3a3e', 'Iridescent spikes': 'linear-gradient(135deg,#ff4fd8,#3be6ff,#ffd84a)', 'Lavender squiggle': 'linear-gradient(135deg,#c9b9ff,#6a66d6)', 'Chrome spirals': 'linear-gradient(135deg,#dfe6ff,#4b5a8a)', 'Fluffy blob': 'linear-gradient(135deg,#ff6a1f,#ff6ad5,#7ee03a)', 'Prism band': 'conic-gradient(#ff2030,#ffe820,#30ff60,#20d0ff,#b030ff,#ff2030)', 'Holo nut': 'linear-gradient(135deg,#ff6b8a,#ffd27a,#7dffb0,#7ab8ff)', 'Frosted asterisk': 'linear-gradient(135deg,#ff5a3a,#ffd41a 50%,#9a4cff)', 'Stone tablet': 'linear-gradient(135deg,#c4c1ba 50%,#d9c83a 50%)', 'Stone medallion': 'linear-gradient(135deg,#c4c1ba 50%,#3db83a 50%)', 'Stone crescent': 'linear-gradient(135deg,#c4c1ba 50%,#5b48c8 50%)', 'Chrome thorns': 'linear-gradient(135deg,#e8eeff,#ff9ad8 40%,#3f6ed8 60%)', 'Chrome flames': 'linear-gradient(135deg,#9fd8ff,#c0581a 50%,#f2121c 60%)', 'Neon slime': 'linear-gradient(135deg,#e8e4f4,#3dff6e 40%,#10285e 60%)' };
+const TPL_SW = { 'Screw drive': 'linear-gradient(90deg,#101114 50%,#d9dce1 50%)', 'Candy heart': 'conic-gradient(#ff2a8c,#25e05a,#1f6cff,#ff2a8c)', 'Glass scribble': '#3a3a3e', 'Iridescent spikes': 'linear-gradient(135deg,#ff4fd8,#3be6ff,#ffd84a)', 'Lavender squiggle': 'linear-gradient(135deg,#c9b9ff,#6a66d6)', 'Chrome spirals': 'linear-gradient(135deg,#dfe6ff,#4b5a8a)', 'Fluffy blob': 'linear-gradient(135deg,#ff6a1f,#ff6ad5,#7ee03a)', 'Prism band': 'conic-gradient(#ff2030,#ffe820,#30ff60,#20d0ff,#b030ff,#ff2030)', 'Holo nut': 'linear-gradient(135deg,#ff6b8a,#ffd27a,#7dffb0,#7ab8ff)', 'Frosted asterisk': 'linear-gradient(135deg,#ff5a3a,#ffd41a 50%,#9a4cff)', 'Stone tablet': 'linear-gradient(135deg,#c4c1ba 50%,#d9c83a 50%)', 'Stone medallion': 'linear-gradient(135deg,#c4c1ba 50%,#3db83a 50%)', 'Stone crescent': 'linear-gradient(135deg,#c4c1ba 50%,#5b48c8 50%)', 'Chrome thorns': 'linear-gradient(135deg,#e8eeff,#ff9ad8 40%,#3f6ed8 60%)', 'Chrome flames': 'linear-gradient(135deg,#9fd8ff,#c0581a 50%,#f2121c 60%)', 'Neon slime': 'linear-gradient(135deg,#e8e4f4,#3dff6e 40%,#10285e 60%)' };
 $('tpls').innerHTML = Object.keys(TEMPLATES).map(n => `<button data-t="${esc(n)}"><i style="background:${TPL_SW[n]}"></i>${esc(n)}</button>`).join('');
 $('tpls').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { loadTemplate(b.dataset.t); status('Loaded the ' + b.dataset.t + ' template.'); } });
 /* ---- uploaded 3D models: GLB / GLTF / OBJ / STL / PLY / FBX, kept in this browser's IndexedDB ---- */
@@ -1175,7 +1279,7 @@ $('lib').addEventListener('click', e => {
   const b = e.target.closest('[data-sh]'); if (!b) return; setShape(b.dataset.sh);
 });
 function setShape(id) {
-  const o = S.objects[0], up = SH[id].up ? { rot: [0, 0, 0] } : {};
+  const o = S.objects[0], sh = SH[id], up = sh.up ? { rot: [0, 0, 0] } : sh.rig ? { rot: [...sh.rot], anim: sh.anim } : o && o.anim === 'drive' ? { anim: 'turn' } : {};
   if (!o) { addObjects([{ shape: id, ...up }], true); return; }
   if (o.shape === id) return;
   Object.assign(o, { shape: id, amount: .5, thick: .5, pos: [0, 0, 0], ...up }); buildVisual(o); sel = o.id; attachGizmo(); renderList(); renderEditor(); commit();
@@ -1198,7 +1302,7 @@ function makeThumbs(ids = allShapes()) {
   const mat = new THREE.MeshPhysicalMaterial({ color: '#c9d3f5', metalness: 1, roughness: .25 }); let i = 0;
   const step = () => {
     if (i >= ids.length) { tr.dispose(); return; }
-    const id = ids[i++]; if (!SH[id]) { step(); return; } const m = new THREE.Mesh(getGeo({ shape: id, amount: .5, thick: .5, seed: .42 }, true), mat); m.rotation.set(.35, .6, 0); ts.add(m);
+    const id = ids[i++]; if (!SH[id]) { step(); return; } const tg = getGeo({ shape: id, amount: .5, thick: .5, seed: .42 }, true), m = new THREE.Mesh(tg.userData.thumb || tg, mat); m.rotation.set(.35, .6, 0); ts.add(m);
     tr.setClearColor(0, 0); tr.render(ts, cam); ts.remove(m);
     const url = tr.domElement.toDataURL(); thumbCache.set(id, url); const ph = $('th-' + id); if (ph) { const img = new Image(); img.alt = ''; img.src = url; ph.replaceWith(img); }
     window.requestIdleCallback ? requestIdleCallback(step, { timeout: 250 }) : setTimeout(step, 30);
@@ -1228,9 +1332,8 @@ function renderEditor(light) {
     ${rowR('size', 'Size', .1, 4, .01, o.size)}
     ${rowR('pos0', 'Left / right', -5, 5, .01, o.pos[0])}${rowR('pos1', 'Up / down', -4, 4, .01, o.pos[1])}${rowR('pos2', 'Near / far', -5, 5, .01, o.pos[2])}
     ${rowR('rot0', 'Tilt X', -180, 180, 1, o.rot[0], v => Math.round(v) + '°')}${rowR('rot1', 'Turn Y', -180, 180, 1, o.rot[1], v => Math.round(v) + '°')}${rowR('rot2', 'Roll Z', -180, 180, 1, o.rot[2], v => Math.round(v) + '°')}
-    <div class="row full"><label for="e-anim">Animation</label><select id="e-anim" data-k="anim">${opt(ANIMS, o.anim)}</select></div>
-    ${rowR('speed', 'Cycles per loop', 1, 6, 1, o.speed, v => v + '')}
-    <div class="row full"><label for="e-axis">Spin axis</label><select id="e-axis" data-k="axis">${opt({ x: 'X (flip forward)', y: 'Y (turn)', z: 'Z (roll)' }, o.axis)}</select></div>`;
+    <p class="note">Motion is set under Animation.</p>`;
+  animUI();
   const rr = $('e-reroll'); if (rr) rr.onclick = () => { o.seed = Math.random(); buildVisual(o); commit(); };
 }
 $('ed').addEventListener('input', e => {
@@ -1245,7 +1348,7 @@ $('ed').addEventListener('input', e => {
 
 /* =================== scene controls =================== */
 const sceneKeys = ['loop', 'orbit', 'exposure', 'grain', 'gsize', 'gcol', 'vig', 'sparkles', 'envI', 'envRot', 'key', 'keyEl', 'shadows', 'glow', 'glowThr', 'glowR', 'floor', 'floorOp', 'floorY', 'bgMode', 'bg1', 'bg2', 'bg3', 'fmt', 'fill', 'autofit', 'tilt', 'dot'];
-const BG_LABELS = { solid: ['Colour'], linear: ['Top', 'Middle', 'Bottom'], radial: ['Centre', 'Edge'], glow: ['Base', 'Glow'] };
+const BG_LABELS = { solid: ['Colour'], linear: ['Top', 'Middle', 'Bottom'], diag: ['Lower left', 'Middle', 'Upper right'], radial: ['Centre', 'Edge'], glow: ['Base', 'Glow'] };
 function syncScene() {
   for (const k of sceneKeys) { const el = $(k); if (el.type === 'checkbox') el.checked = !!S[k]; else el.value = S[k]; const out = k === 'fill' ? $('fillOut') : k === 'tilt' ? $('tiltOut') : k === 'dot' ? $('dotOut') : (el.closest('.row') || el.parentElement).querySelector('output'); if (out) out.textContent = k === 'loop' ? S[k] + ' s' : k === 'orbit' ? (S[k] ? S[k] + ' turn' + (S[k] > 1 ? 's' : '') : 'Off') : k === 'envRot' || k === 'keyEl' ? Math.round(S[k]) + '°' : k === 'gsize' ? (+S[k]).toFixed(1) + ' px' : k === 'fill' ? Math.round(S[k] * 100) + '%' : k === 'tilt' ? Math.round(S[k]) + '°' : k === 'dot' ? (+S[k]).toFixed(1) + ' px' : (+S[k]).toFixed(2); }
   const lab = BG_LABELS[S.bgMode] || []; ['bg1', 'bg2', 'bg3'].forEach((k, i) => { $(k + 'Row').hidden = !lab[i]; if (lab[i]) $(k + 'Row').querySelector('label').textContent = lab[i]; });
@@ -1271,17 +1374,35 @@ $('recentre').onclick = () => {
   refit(true, true); status('Centred and fitted to the frame.');
 };
 $('play').onclick = () => { playing = !playing; playUI(); };
-function spinUI() { for (const [id, k] of [['spinDir', 'spinDir'], ['turns', 'turns']]) $(id).querySelectorAll('button').forEach(b => { const on = +b.dataset.v === +(S[k] ?? 1); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
-for (const k of ['spinDir', 'turns']) $(k).addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; S[k] = +b.dataset.v;
-  if (k === 'spinDir' && S.spinDir && S.objects.some(o => o.anim !== 'turn')) { S.objects.forEach(o => o.anim = 'turn'); rebuildAll(); }
-  spinUI(); commit(); });
+/* animation section: motion, direction, cycles, axis and tilt for the shape on stage */
+const curObj = () => S.objects.find(x => x.id === sel) || S.objects[0];
+function segOn(id, val) { $(id).querySelectorAll('button').forEach(b => { const on = b.dataset.v === String(val); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+function animUI() {
+  const o = curObj(), rig = o && SH[o.shape] && SH[o.shape].rig, a = o ? o.anim : 'turn';
+  $('motions').innerHTML = Object.entries(ANIMS).filter(([k]) => k !== 'drive' || rig).map(([k, nm]) => `<button type="button" data-v="${k}" class="${k === a ? 'on' : ''}" aria-pressed="${k === a}">${nm}</button>`).join('');
+  segOn('spinDir', S.spinDir === -1 ? -1 : 1); segOn('cycles', o ? o.speed : 1); segOn('axis', o ? o.axis : 'y');
+  $('dirRow').hidden = !DIR_ANIMS.has(a); $('cycRow').hidden = a === 'none'; $('axisRow').hidden = !AXIS_ANIMS.has(a); $('tiltRow').hidden = a !== 'turn' && a !== 'step';
+  $('animNote').textContent = (o ? ANIM_NOTES[a] || '' : 'Pick a shape first.') + ' Every motion repeats exactly once per loop, so recordings never jump.';
+}
+const spinUI = animUI;
+$('motions').addEventListener('click', e => { const b = e.target.closest('[data-v]'), o = curObj(); if (!b || !o) return; o.anim = b.dataset.v; if (!playing) { playing = true; playUI(); } animUI(); commit(); });
+$('spinDir').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; S.spinDir = +b.dataset.v; animUI(); commit(); });
+$('cycles').addEventListener('click', e => { const b = e.target.closest('[data-v]'), o = curObj(); if (!b || !o) return; o.speed = +b.dataset.v; animUI(); commit(); });
+$('axis').addEventListener('click', e => { const b = e.target.closest('[data-v]'), o = curObj(); if (!b || !o) return; o.axis = b.dataset.v; animUI(); commit(); });
+// older saves: spin 'Off' becomes the Still motion, and turns per loop fold into cycles
+function migrateAnim(sc) {
+  if (sc.spinDir === 0) { sc.objects.forEach(o => { if (o.anim === 'turn') o.anim = 'none'; }); sc.spinDir = 1; }
+  if ((sc.turns || 1) > 1) { sc.objects.forEach(o => o.speed = Math.min(4, (o.speed || 1) * sc.turns)); sc.turns = 1; }
+  sc.objects.forEach(o => { if (!ANIMS[o.anim] || (o.anim === 'drive' && !(SH[o.shape] && SH[o.shape].rig))) o.anim = 'turn'; o.speed = clamp(o.speed | 0 || 1, 1, 4); });
+  return sc;
+}
 $('rate').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; S.rate = +b.dataset.r; if (!playing) playing = true; playUI(); commit(); });
 
 /* =================== history + persistence =================== */
 let hist = [], hi = -1, cto = null;
 function commit() { clearTimeout(cto); const snap = JSON.stringify(S); if (hist[hi] === snap) return; hist = hist.slice(0, hi + 1); hist.push(snap); hi = hist.length - 1; try { localStorage.setItem('threed', snap); } catch (e) { } undoBtns(); }
 function commitSoon() { clearTimeout(cto); cto = setTimeout(commit, 350); }
-function restore(snap) { S = JSON.parse(snap); if (!S.objects.find(o => o.id === sel)) sel = null; applyEnv(); syncScene(); renderStyles(); rebuildAll(); playUI(); if (S.autofit) refit(true); try { localStorage.setItem('threed', snap); } catch (e) { } undoBtns(); }
+function restore(snap) { S = migrateAnim(JSON.parse(snap)); if (!S.objects.find(o => o.id === sel)) sel = null; applyEnv(); syncScene(); renderStyles(); rebuildAll(); playUI(); if (S.autofit) refit(true); try { localStorage.setItem('threed', snap); } catch (e) { } undoBtns(); }
 function undoBtns() { $('undo').disabled = hi <= 0; $('redo').disabled = hi >= hist.length - 1; }
 $('undo').onclick = () => { if (hi > 0) restore(hist[--hi]); };
 $('redo').onclick = () => { if (hi < hist.length - 1) restore(hist[++hi]); };
@@ -1445,7 +1566,7 @@ $('vid').onclick = () => {
 /* =================== boot =================== */
 await loadUploads(); renderLib();
 let saved = null; try { saved = JSON.parse(localStorage.getItem('threed') || 'null'); } catch (e) { }
-if (saved && Array.isArray(saved.objects) && STYLES[saved.style]) { if (saved.customBg && !saved.bgMode) { saved.bgMode = 'solid'; saved.bg1 = saved.bg; } if (saved.lofi && !saved.look) saved.look = 'lofi'; S = { ...DEF_SCENE(), ...saved, objects: saved.objects.filter(o => SH[o.shape] && FIN[o.finish]).slice(0, MAX_OBJ) }; applyEnv(); syncScene(); renderStyles(); rebuildAll(); commit(); }
+if (saved && Array.isArray(saved.objects) && STYLES[saved.style]) { if (saved.customBg && !saved.bgMode) { saved.bgMode = 'solid'; saved.bg1 = saved.bg; } if (saved.lofi && !saved.look) saved.look = 'lofi'; S = { ...DEF_SCENE(), ...saved, objects: saved.objects.filter(o => SH[o.shape] && FIN[o.finish]).slice(0, MAX_OBJ) }; migrateAnim(S); applyEnv(); syncScene(); renderStyles(); rebuildAll(); commit(); }
 else { applyStyleSettings('irid'); S.objects = [newObj({ shape: 'blob', finish: 'irid', amount: .6, size: 1.7, pos: [0, 0, 0], rot: [0, 0, 0], phase: 0 })]; sel = null; rebuildAll(); commit(); }
 playUI();
 $('loading').remove();

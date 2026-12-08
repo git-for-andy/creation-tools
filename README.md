@@ -4,7 +4,7 @@ Live at https://git-for-andy.github.io/creation-tools/ — each tool has its own
 
 ## Forme
 
-A browser studio for stylised 3D objects: 14 materials (iridescent, dispersion glass, chrome, fur, carved stone, neon slime, prism acrylic, holo glass, frosted resin and more), templates, a shape library, backgrounds, lighting, grain, floor reflections and shadows, plus PNG and seamless-loop video export.
+A browser studio for stylised 3D objects: 15 materials (iridescent, dispersion glass, chrome, fur, carved stone, neon slime, prism acrylic, holo glass, frosted resin and more), templates, a shape library (including an animated screw and Phillips bit), an Animation section with 16 motions (turntable, step turn, spin, flip, sway, rock, float, bounce, jelly, pendulum and more), backgrounds, lighting, grain, floor reflections and shadows, plus PNG and seamless-loop video export.
 
 Lives in `forme/`. Open `forme/index.html` through any static web server (it uses ES modules, so opening the file directly from disk won't work), or visit the GitHub Pages site for this repository.
 

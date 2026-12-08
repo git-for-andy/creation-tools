@@ -104,6 +104,12 @@ textarea{width:100%;font:13px/1.4 "JetBrains Mono",monospace;padding:9px 10px;bo
 .style span{padding:0 2px 2px}
 .style:hover{background:rgba(255,255,255,.05)}
 .style.on,.style.on:hover{border-color:var(--brand);color:#fff;background:rgba(98,94,255,.22)}
+.motions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:6px}
+.motions button{min-height:40px;padding:0 6px;font-weight:400;display:flex;align-items:center;justify-content:center;gap:6px}
+.motions button svg{width:16px;height:16px;flex:none;opacity:.85}
+.row[hidden]{display:none}
+.row .lbl{color:var(--ink);font-size:12.5px}
+.row .seg{flex-wrap:wrap}
 .chips,.tpls,.bgp{display:flex;flex-wrap:wrap;gap:6px}
 .chips{margin-top:10px}
 .chips button{min-height:28px;font-size:11.5px;font-weight:400;padding:0 9px;color:var(--mute)}
@@ -193,9 +199,6 @@ button.busy,button.busy:disabled{opacity:1;cursor:progress;background:linear-gra
     <div class="pbar"><button id="play" class="pri" aria-pressed="false">Pause</button><span class="pl" id="speedL">Speed</span><div class="seg" id="rate" role="group" aria-label="Animation speed"><button data-r="0.25">¼×</button><button data-r="0.5">½×</button><button data-r="1">1×</button><button data-r="1.5">1½×</button><button data-r="2">2×</button></div></div>
     <div class="pbar"><label for="fill" class="pl0">Size in frame</label><output id="fillOut"></output><button id="recentre" title="Move the shape to the middle, face it front on and fit it to the frame">Re-centre</button></div>
     <div class="pbar fillrow"><input type="range" id="fill" min="0.4" max="1.4" step="0.01" aria-label="Size in frame"></div>
-    <div class="pbar"><span class="pl0">Spin</span><div class="seg" id="spinDir" role="group" aria-label="Spin direction"><button data-v="-1" title="Spin to the left">↺ Left</button><button data-v="0">Off</button><button data-v="1" title="Spin to the right">↻ Right</button></div></div>
-    <div class="pbar"><span class="pl0">Turns</span><div class="seg" id="turns" role="group" aria-label="Turns per loop"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
-    <div class="pbar"><label for="tilt" class="pl0">Tilt</label><input type="range" id="tilt" min="-45" max="45" step="1"><output id="tiltOut"></output></div>
     <label class="chk fitchk"><input type="checkbox" id="autofit"> Keep the shape framed as it changes</label>
     <div class="pbar"><span class="pl0">Look</span><div class="seg" id="look" role="group" aria-label="Render look"><button data-v="sharp">Sharp</button><button data-v="lofi">Lo-fi</button><button data-v="stipple">Stipple</button><button data-v="dither">Dither</button></div></div>
     <div class="pbar" id="dotRow" hidden><label for="dot" class="pl0">Dot size</label><input type="range" id="dot" min="1" max="4" step="0.1"><output id="dotOut"></output></div>
@@ -215,9 +218,19 @@ button.busy,button.busy:disabled{opacity:1;cursor:progress;background:linear-gra
   <details><summary>Templates</summary><div class="tpls" id="tpls"></div></details>
   <details><summary>Shape library</summary><div class="lib" id="lib"></div><input type="file" id="modelFile" accept=".glb,.gltf,.bin,.obj,.mtl,.stl,.ply,.fbx,.png,.jpg,.jpeg,model/gltf-binary,model/gltf+json,model/stl,model/obj" multiple hidden><p class="note">Upload a GLB, GLTF, OBJ, STL, PLY or FBX file, or drop one on the page. Uploads stay in this browser.</p></details>
   <details><summary>Object</summary><div id="ed"></div></details>
+  <details id="animSec"><summary>Animation</summary>
+      <div class="motions" id="motions" role="group" aria-label="Motion"></div>
+      <div class="row full" id="dirRow"><span class="lbl">Direction</span><div class="seg" id="spinDir" role="group" aria-label="Direction"><button data-v="-1">↺ Left</button><button data-v="1">↻ Right</button></div></div>
+      <div class="row full" id="cycRow"><span class="lbl">Cycles per loop</span><div class="seg" id="cycles" role="group" aria-label="Cycles per loop"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
+      <div class="row full" id="axisRow"><span class="lbl">Axis</span><div class="seg" id="axis" role="group" aria-label="Axis"><button data-v="x" title="Flip forward">X</button><button data-v="y" title="Turn">Y</button><button data-v="z" title="Roll">Z</button></div></div>
+      <div class="row" id="tiltRow"><label for="tilt">Tilt</label><input type="range" id="tilt" min="-45" max="45" step="1"><output id="tiltOut"></output></div>
+      <div class="row"><label for="loop">Loop length</label><input type="range" id="loop" min="2" max="20" step="0.5"><output></output></div>
+      <div class="row"><label for="orbit">Camera orbit</label><input type="range" id="orbit" min="0" max="3" step="1"><output></output></div>
+      <p class="note" id="animNote"></p>
+  </details>
   <details><summary>Background</summary>
       <div class="bgp" id="bgPresets"></div>
-      <div class="row full"><label for="bgMode">Type</label><select id="bgMode"><option value="style">Style default</option><option value="solid">Solid colour</option><option value="linear">Vertical gradient</option><option value="radial">Radial gradient</option><option value="glow">Colour with bottom glow</option></select></div>
+      <div class="row full"><label for="bgMode">Type</label><select id="bgMode"><option value="style">Style default</option><option value="solid">Solid colour</option><option value="linear">Vertical gradient</option><option value="diag">Diagonal gradient</option><option value="radial">Radial gradient</option><option value="glow">Colour with bottom glow</option></select></div>
       <div class="row full" id="bg1Row" hidden><label for="bg1">Colour</label><input type="color" id="bg1"></div>
       <div class="row full" id="bg2Row" hidden><label for="bg2">Colour</label><input type="color" id="bg2"></div>
       <div class="row full" id="bg3Row" hidden><label for="bg3">Colour</label><input type="color" id="bg3"></div>
@@ -244,16 +257,13 @@ button.busy,button.busy:disabled{opacity:1;cursor:progress;background:linear-gra
       <label class="chk"><input type="checkbox" id="gcol"> Colour grain</label>
       <div class="row"><label for="vig">Vignette</label><input type="range" id="vig" min="0" max="1" step="0.01"><output></output></div>
   </details>
-  <details><summary>Framing and animation</summary>
-      <div class="row"><label for="loop">Loop length</label><input type="range" id="loop" min="2" max="20" step="0.5"><output></output></div>
-      <div class="row"><label for="orbit">Camera orbit</label><input type="range" id="orbit" min="0" max="3" step="1"><output></output></div>
+  <details><summary>Framing</summary>
       <div class="row full"><label for="fmt">Canvas</label><select id="fmt">
         <option value="1080x1080">Square 1080 × 1080</option><option value="1080x1350">Portrait 1080 × 1350</option>
         <option value="1080x1920">Story 1080 × 1920</option><option value="1920x1080">Wide 1920 × 1080</option>
         <optgroup label="High resolution"><option value="2160x2160">Square 4K 2160 × 2160</option><option value="2160x2700">Portrait 4K 2160 × 2700</option><option value="2160x3840">Story 4K 2160 × 3840</option><option value="3840x2160">Wide 4K 3840 × 2160</option><option value="4096x4096">Square 4096 × 4096</option></optgroup></select></div>
       <div class="row full"><label for="quality">Preview</label><select id="quality">
         <option value="1">Sharp</option><option value="0.75" selected>Balanced</option><option value="0.5">Fast</option></select></div>
-      <p class="note">Spin, float and orbit speeds are counted per loop, so every recording repeats without a jump.</p>
   </details>
   <details><summary>Export</summary>
       <div class="row full"><label for="pngScale">Size</label><select id="pngScale"><option value="1">1× canvas</option><option value="2" selected>2× canvas</option><option value="3">3× canvas</option></select></div>
@@ -263,6 +273,6 @@ button.busy,button.busy:disabled{opacity:1;cursor:progress;background:linear-gra
       <div class="row2"><button id="vid">Record video</button></div>
   </details>
 </aside>
-<script type="module" src="./app.js?v=20261206b"></script>
+<script type="module" src="./app.js?v=20261208a"></script>
 </body>
 </html>
