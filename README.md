@@ -21,3 +21,9 @@ Lives in `dazzle/`. It is a single self-contained page with no build step; open 
 Liquid mirror type: typed words or an uploaded image sit upright in the centre and are reflected outward in mirrored, square-cornered frames that melt like liquid. Controls for centre size, ring growth, squareness, straight edges, hourglass, twist and warp, two-tone or original colours, and PNG export at 1× to 4× (up to 4320 × 5400 for a 4:5 poster), rendered in tiles with 16× anti-aliasing.
 
 Lives in `mirror/`. It is a single self-contained WebGL page with no build step; open `mirror/index.html` directly or through the GitHub Pages site.
+
+## Press
+
+Realistic print effects for an image layer and a text layer on top: halftone (mono, duotone or CMYK with GCR, six dot shapes), risograph (grain, dots or lines with misregistration, ink skip, mottle and roller streaks) and dither (error diffusion and ordered methods, with optional colour matching). Up to three riso or process inks, nine paper stocks with tooth, fibres, flecks, crumple and folds, an Inspect loupe that shows the print at full export resolution, and PNG export up to 8000 px or A2 at 300 dpi, tagged with its dpi.
+
+Lives in `press/`. It is a static page with no build step; open `press/index.html` through the GitHub Pages site or any local web server (it uses Web Workers).
