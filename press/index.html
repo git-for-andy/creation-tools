@@ -151,7 +151,6 @@ body.nopanel #show{display:flex;gap:8px;align-items:center}
     <span class="hist"><button id="undo" title="Undo (Ctrl+Z)" disabled>↶ Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z)" disabled>Redo ↷</button></span>
     <button id="hide" title="Hide the panel">Hide <kbd>H</kbd></button>
     <div class="pbar"><div class="seg" id="mode" role="group" aria-label="Print process"><button data-v="halftone">Halftone</button><button data-v="riso">Riso</button><button data-v="dither">Dither</button></div></div>
-    <div class="pbar"><button id="open" class="pri">Open image</button><button id="inspect" aria-pressed="false" title="Look at the print up close, at export size (I)">Inspect</button><button id="dlTop" title="Download a PNG at the size set in Export">Download</button></div>
   </header>
   <p class="sub">Drop or paste an image anywhere. Drag on the print to move the text.</p>
 
@@ -159,7 +158,7 @@ body.nopanel #show{display:flex;gap:8px;align-items:center}
 
   <details><summary>Image <small id="imgName">Sample</small></summary>
     <label class="chk"><input type="checkbox" data-k="img.show"> Show the image layer</label>
-    <div class="btns"><button id="open2">Open image…</button><button id="rmImg">Use the sample</button></div>
+    <div class="btns"><button id="open2">Open image…</button><button id="rmImg">Use the sample</button><button id="inspect" aria-pressed="false" title="Look at the print up close, at export size (I)">Inspect</button></div>
     <div class="line"><span>Fit</span><div class="seg" data-k="img.fit"><button data-v="fill">Fill</button><button data-v="fit">Fit</button></div></div>
     <div id="imgRows"></div>
     <label class="chk"><input type="checkbox" data-k="img.invert"> Invert</label>
@@ -221,6 +220,6 @@ body.nopanel #show{display:flex;gap:8px;align-items:center}
     <p class="note"><kbd>I</kbd> inspect · <kbd>H</kbd> hide panel · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo</p>
   </details>
 </aside>
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

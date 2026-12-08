@@ -586,7 +586,7 @@ $('size').onchange = () => localStorage.setItem('press-size', $('size').value);
 function busy(b, on, label) { if (on) { b.dataset.label ??= b.textContent; b.textContent = label; b.classList.add('busy'); b.setAttribute('aria-busy', 'true'); } else { b.textContent = b.dataset.label; b.classList.remove('busy'); b.removeAttribute('aria-busy'); b.style.removeProperty('--p'); } }
 let exporting = false;
 async function doExport() {
-  if (exporting) return; exporting = true; const btn = $('dl'); busy(btn, true, 'Printing… 0%'); $('dlTop').disabled = true;
+  if (exporting) return; exporting = true; const btn = $('dl'); busy(btn, true, 'Printing… 0%');
   try {
     await ensureScene(); const [W, H] = exportSize(), k = W / scene.W0, out = canv(W, H), bh = Math.max(16, Math.min(160, Math.floor(4e6 / W)));
     status(`Printing ${W} × ${H}…`); let done = 0; const jobs = [], total = Math.ceil(H / bh), myVer = sceneVer;
@@ -604,9 +604,9 @@ async function doExport() {
     out.c.width = out.c.height = 1;
     await offer(await withDpi(blob, 300), `press-${S.mode}-${W}x${H}.png`);
   } catch (e) { status(e.message || 'Could not export.'); }
-  busy(btn, false); $('dlTop').disabled = false; exporting = false;
+  busy(btn, false); exporting = false;
 }
-$('dl').onclick = doExport; $('dlTop').onclick = doExport;
+$('dl').onclick = doExport;
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 async function withDpi(blob, dpi) {
   const b = new Uint8Array(await blob.arrayBuffer()), ppm = Math.round(dpi / .0254), ch = new Uint8Array(21), dv = new DataView(ch.buffer);
@@ -741,7 +741,7 @@ function applyLook(name) {
   if (inks) inks.forEach((k, i) => S.inks[i] = k);
   S.look = name; syncUI(); render(); commit(); status('Look: ' + name + '.');
 }
-$('open').onclick = $('open2').onclick = () => $('file').click();
+$('open2').onclick = () => $('file').click();
 $('file').onchange = e => { loadImage(e.target.files[0]); e.target.value = ''; };
 $('rmImg').onclick = () => { S.imgId = null; imgName = 'Sample'; S.img.show = true; syncUI(); render(); commit(); };
 $('reseed').onclick = () => { S.seed = (S.seed * 48271 + 11) % 2147483647 % 100000; render(); commit(); status('A new sheet of paper.'); };
