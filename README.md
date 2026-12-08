@@ -1,15 +1,23 @@
 # Creation Tools
 
+Live at https://git-for-andy.github.io/creation-tools/ — each tool has its own folder.
+
 ## Forme
 
 A browser studio for stylised 3D objects: 14 materials (iridescent, dispersion glass, chrome, fur, carved stone, neon slime, prism acrylic, holo glass, frosted resin and more), templates, a shape library, backgrounds, lighting, grain, floor reflections and shadows, plus PNG and seamless-loop video export.
 
-Open `index.html` through any static web server (it uses ES modules, so opening the file directly from disk won't work), or visit the GitHub Pages site for this repository.
+Lives in `forme/`. Open `forme/index.html` through any static web server (it uses ES modules, so opening the file directly from disk won't work), or visit the GitHub Pages site for this repository.
 
-Built on [three.js](https://threejs.org) r170 (MIT), bundled in `lib/`.
+Built on [three.js](https://threejs.org) r170 (MIT), bundled in `forme/lib/`.
 
 ## Dazzle
 
 A black-and-white dazzle pattern generator: layered planes, blocks and shards of stripes drawn in perspective over a horizon. Sliders for layout, stripe density and perspective, colour presets and pickers, and PNG export up to 8K or an A2 poster at 300 dpi. A seed and its settings always give the same image at any size.
 
 Lives in `dazzle/`. It is a single self-contained page with no build step; open `dazzle/index.html` directly or through the GitHub Pages site.
+
+## Mirror
+
+Liquid mirror type: typed words or an uploaded image sit upright in the centre and are reflected outward in mirrored, square-cornered frames that melt like liquid. Controls for centre size, ring growth, squareness, straight edges, hourglass, twist and warp, two-tone or original colours, and PNG export at 1× to 4× (up to 4320 × 5400 for a 4:5 poster), rendered in tiles with 16× anti-aliasing.
+
+Lives in `mirror/`. It is a single self-contained WebGL page with no build step; open `mirror/index.html` directly or through the GitHub Pages site.

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forme</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet preview tool — technical, calm, out of the way of the render.
+   IDEA: the scene is the window; one floating glass panel holds every control.
+   PICTURE: the live 3D stage, filling the window, its backdrop bleeding to the edges.
+   COLOUR and TYPE: smoked translucent panel, warm off-white text, pale-blue export action; JetBrains Mono throughout.
+   LAYOUT: full-window stage, panel floating right (hide with H), small dock bottom-left; panel drops below the stage on phones. */
+:root{color-scheme:dark;--ink:#ece7e1;--mute:#a49d95;--line:rgba(255,255,255,.12);--line2:rgba(255,255,255,.22);--glass:rgba(30,27,25,.62);--field:rgba(255,255,255,.06);--blue:#bfe2fa;--brand:#625eff;--brand2:#7470ff;--btn:#323131;--btn2:#3d3c3b;--pw:404px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color:var(--ink);font:13px/1.45 "JetBrains Mono",ui-monospace,Menlo,monospace;background:#161412;overflow:hidden;transition:background .4s}
+body.nopanel{--pw:0px}
+.stage{position:fixed;top:0;left:0;bottom:0;right:var(--pw);transition:right .25s}
+#frame{position:absolute;inset:56px 24px 84px 24px;display:grid;place-items:center}
+canvas#c{display:block;touch-action:none;max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 0 0 1px rgba(255,255,255,.07),0 30px 80px rgba(0,0,0,.35)}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+.brand{position:fixed;top:18px;left:24px;font-weight:600;font-size:14px;letter-spacing:.08em;display:flex;gap:12px;align-items:baseline;text-shadow:0 1px 8px rgba(0,0,0,.4)}
+.brand span{font-weight:400;color:var(--mute);letter-spacing:0;font-size:12px}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.3);backdrop-filter:blur(22px) saturate(1.3);border:1px solid var(--line);border-radius:14px}
+.dock{position:fixed;left:24px;bottom:20px;display:flex;gap:6px;align-items:center;padding:6px;flex-wrap:wrap;max-width:calc(100vw - var(--pw) - 48px)}
+.st{position:fixed;left:24px;bottom:72px;margin:0;color:var(--ink);font-size:12px;text-shadow:0 1px 6px rgba(0,0,0,.6);max-width:calc(100vw - var(--pw) - 48px)}
+button,select,.btn{font:500 12.5px "JetBrains Mono",monospace;min-height:34px;padding:0 12px;border-radius:7px;border:1px solid var(--line2);background:var(--field);color:var(--ink);cursor:pointer}
+/* buttons: solid pills, dark grey; purple when selected or for the main action */
+button,.btn{border:0;border-radius:999px;background:var(--btn);padding:0 14px;transition:background-color .15s,color .15s}
+button:hover{background:var(--btn2)}
+select{padding:0 26px 0 10px;appearance:none;background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23ece7e1' stroke-width='1.3'/%3E%3C/svg%3E") no-repeat right 9px center}
+select option{background:#24211f;color:var(--ink)}
+button.pri{background:var(--brand);color:#fff;font-weight:600}
+button.pri:hover{background:var(--brand2)}
+button.on,button.on:hover{background:var(--brand);color:#fff}
+button:disabled,select:disabled{opacity:.4;cursor:not-allowed}
+:focus-visible{outline:1.5px solid var(--blue);outline-offset:2px}
+.seg{display:inline-flex;gap:4px;flex-wrap:nowrap}
+@media (max-width:480px){#speedL{display:none}#rate{margin-left:auto}#rate button{padding:0 9px}}
+.seg button{min-height:32px;padding:0 11px}
+aside#panel{position:fixed;top:16px;right:16px;bottom:16px;width:calc(var(--pw) - 28px);overflow:auto;padding:0 18px 18px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent;transition:transform .25s,opacity .25s}
+body.nopanel aside#panel{transform:translateX(110%);opacity:0;pointer-events:none}
+.ph{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:14px 0 10px;margin:0 -18px;padding-left:18px;padding-right:12px;background:rgba(28,25,23,.97);border-bottom:1px solid var(--line);border-radius:14px 14px 0 0}
+.ph{flex-wrap:wrap;row-gap:10px}
+.hist{display:flex;gap:4px;margin-left:auto;margin-right:6px}
+.hist button{min-height:30px;padding:0 12px}
+@media (max-width:820px){.hist{margin-right:0}}
+.pbar{flex-basis:100%;display:flex;align-items:center;gap:10px;padding-right:6px}
+.pbar #play{min-width:78px;min-height:36px}
+.pbar .pl0{color:var(--mute);font-size:12px;white-space:nowrap}
+.pbar output{min-width:40px;font-size:13px;color:#b4b4b4;font-variant-numeric:tabular-nums}
+.pbar #recentre{min-height:36px;margin-left:auto}
+.pbar[hidden]{display:none}
+.fillrow{margin-top:-4px}
+.resn{color:var(--mute);margin:-4px 0 0 26px!important;font-size:11px}
+.fitchk{flex-basis:100%;margin:0;font-size:12px}
+.pbar .pl{color:var(--mute);font-size:12px;margin-left:auto}
+.pbar .seg button{white-space:nowrap;min-height:34px;padding:0 10px}
+#lib button.on,#lib button.on:hover{background:var(--btn);color:var(--ink);box-shadow:inset 0 0 0 2px var(--brand)}
+.ph b{font-weight:600;font-size:13.5px}
+.ph>button{min-height:30px;padding:0 12px;color:var(--mute);display:flex;gap:8px;align-items:center}
+kbd{font:500 11px "JetBrains Mono",monospace;border:1px solid var(--line2);border-radius:4px;padding:1px 5px;color:var(--ink)}
+.sub{color:var(--mute);margin:10px 0 2px;font-size:12px}
+details{border-bottom:1px solid var(--line);padding:4px 0 12px}
+details:last-child{border:0}
+summary{list-style:none;cursor:pointer;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;font-size:12.5px;padding:12px 0 6px;display:flex;align-items:center;gap:6px;user-select:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";border:4.5px solid transparent;border-left:6px solid var(--mute);margin-right:2px;transform-origin:3px 50%;transition:transform .15s}
+details[open]>summary::before{transform:rotate(90deg)}
+summary span{margin-left:auto;text-transform:none;letter-spacing:0}
+.link,.link:hover{background:none;border:0;border-radius:0;padding:0;min-height:26px;color:var(--mute);text-decoration:underline;text-underline-offset:3px;font-size:12.5px}
+.link:hover{color:var(--ink)}
+.row{display:grid;grid-template-columns:118px minmax(0,1fr) 64px;align-items:center;gap:12px;margin:9px 0}
+.row>label{color:var(--ink);font-size:12.5px}
+.row.full{grid-template-columns:118px minmax(0,1fr)}
+.row select{width:100%}
+.row output{display:block;text-align:left;font-variant-numeric:tabular-nums;font-size:13px;color:#b4b4b4;border:1px solid transparent;border-radius:6px;padding:6px 4px;cursor:text;white-space:nowrap;overflow:hidden}
+.row output:focus{outline:1.5px solid var(--blue);background:rgba(255,255,255,.1)}
+/* wake sliders: the real range input sits invisibly under a row of thin bars (drawn by app.js) */
+.wks{position:relative;display:block;width:100%;min-width:0;height:30px;cursor:pointer;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.wks>input[type=range]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none;-webkit-appearance:none;appearance:none}
+.wks-track{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.wks-bar{flex:0 0 3px;height:20px;border-radius:2px;background:#fff;opacity:var(--o,.32);transform-origin:50% 50%;will-change:transform,opacity}
+.wks-bar[data-on]{opacity:1}
+.wks:has(input:focus-visible){outline:1.5px solid var(--blue);outline-offset:4px;border-radius:4px}
+.pbar .wks{flex:1}
+.fillrow .wks{height:36px}
+input[type=color]{width:100%;height:32px;border:1px solid var(--line2);border-radius:6px;background:var(--field);padding:3px}
+textarea{width:100%;font:13px/1.4 "JetBrains Mono",monospace;padding:9px 10px;border-radius:7px;border:1px solid var(--line2);background:var(--field);color:var(--ink);resize:vertical;min-height:60px}
+.chk{display:flex;gap:10px;align-items:center;margin:10px 0}
+.chk input{appearance:none;width:16px;height:16px;border:1px solid var(--line2);border-radius:4px;background:var(--field);display:grid;place-items:center;margin:0;flex:none;cursor:pointer}
+.chk input:checked{background:var(--brand);border-color:var(--brand)}
+.chk input:checked::after{content:"";width:8px;height:4px;border:2px solid #10202c;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.row2{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.styles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.style{display:flex;flex-direction:column;gap:4px;padding:3px;border-radius:9px;min-height:0;background:none;border:1px solid transparent;text-align:left;font-size:10.5px;font-weight:500;line-height:1.2;color:var(--mute)}
+.style i{display:block;aspect-ratio:1;border-radius:6px;border:1px solid var(--line)}
+.style span{padding:0 2px 2px}
+.style:hover{background:rgba(255,255,255,.05)}
+.style.on,.style.on:hover{border-color:var(--brand);color:#fff;background:rgba(98,94,255,.22)}
+.chips,.tpls,.bgp{display:flex;flex-wrap:wrap;gap:6px}
+.chips{margin-top:10px}
+.chips button{min-height:28px;font-size:11.5px;font-weight:400;padding:0 9px;color:var(--mute)}
+.tpls button,.bgp button{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 10px 0 8px;font-weight:400}
+.tpls i,.bgp i{width:12px;height:12px;border-radius:50%;flex:none;border:1px solid rgba(255,255,255,.25)}
+.bgp{margin-bottom:4px}
+.bgp button.on{background:var(--brand);color:#fff}
+.lib{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.lib .lt{position:relative;display:flex}
+.lib .lt>button[data-sh],.lib .addm{flex:1}
+.lib .del{position:absolute;top:2px;right:2px;min-height:0;width:20px;height:20px;padding:0;border-radius:50%;font-size:13px;line-height:1;background:rgba(0,0,0,.55);border:0;color:#fff;opacity:.85}
+.lib .plus{display:grid!important;place-items:center;font-size:28px;color:var(--on,#3d7dff);border:1px dashed var(--line2)}
+.lib .up>button[data-sh]{border-color:var(--on,#3d7dff)}
+.lib button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 2px 5px;border-radius:8px;min-height:0;font-size:9.5px;font-weight:400;color:var(--mute);line-height:1.1;border-color:var(--line)}
+.lib img,.lib .ph2{width:100%;aspect-ratio:1;border-radius:6px;background:rgba(0,0,0,.25);display:block}
+.obj{display:grid;grid-template-columns:12px minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:5px 6px 5px 8px;border-radius:8px;border:1px solid transparent;cursor:pointer}
+.obj.on{border-color:var(--line2);background:rgba(255,255,255,.07)}
+.obj i{width:10px;height:10px;border-radius:50%}
+.obj small{color:var(--mute);font-size:11px}
+.obj button{min-height:26px;padding:0 8px;font-size:11px}
+.note{font-size:11.5px;color:var(--mute);margin:8px 0 0}
+.empty{color:var(--mute);margin:4px 0}
+#show{position:fixed;top:16px;right:16px;display:none;gap:8px;align-items:center}
+body.nopanel #show{display:flex}
+@media(max-width:820px){
+  body{overflow:auto}
+  :root,body.nopanel{--pw:0px}
+  .stage{position:relative;height:68vh;right:0}
+  #frame{inset:52px 10px 70px 10px}
+  .dock{position:absolute;left:10px;bottom:10px;max-width:calc(100% - 20px)}
+  .st{position:absolute;left:12px;bottom:62px}
+  .brand{position:absolute;left:12px}
+  aside#panel{position:static;width:auto;margin:0 10px 16px;transform:none!important;opacity:1!important;pointer-events:auto!important;overflow:visible}
+  .ph{position:static}
+  #show,.ph>button{display:none!important}
+}
+#shareCard{background:rgba(28,25,23,.97);box-shadow:0 12px 40px rgba(0,0,0,.5);position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;width:min(420px,calc(100vw - 24px));padding:14px 16px;border-radius:16px}
+#shareCard .sc-t{font-size:14px;margin-bottom:10px}#shareCard .sc-t span{color:var(--mute);margin-left:6px}
+#shareCard .sc-b{display:flex;gap:8px}#shareCard .sc-b button{flex:1;min-height:44px}#shareCard #scX{flex:0 0 44px}
+#shareCard .sc-h{margin:10px 0 0;font-size:12px;color:var(--mute)}
+#photoView{position:fixed;inset:0;z-index:60;background:#0b0a09;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+#photoView p{margin:0;font-size:14px;text-align:center;color:var(--ink)}#photoView img{max-width:100%;max-height:70vh;object-fit:contain;border-radius:8px;-webkit-touch-callout:default;user-select:auto}
+#photoView button{min-height:44px;min-width:120px}
+
+/* ---- readability and targets (Material review) ---- */
+:root{--glass:rgba(24,22,21,.94)}
+.brand{transition:color .2s}
+body.lightbg .brand{color:#16141a;text-shadow:none}
+.st{background:rgba(24,22,21,.92);padding:7px 12px;border-radius:999px;text-shadow:none;width:fit-content;line-height:1.35}
+.st:empty{display:none}
+:focus-visible,.row output:focus{outline:2px solid #fff;outline-offset:2px}
+.wks:has(input:focus-visible){outline:2px solid #fff}
+details{padding:0 0 12px}
+summary{color:var(--ink);text-transform:none;letter-spacing:0;font-size:14px;font-weight:600;min-height:44px;padding:4px 0;gap:8px}
+summary::before{border-left-color:var(--ink)}
+summary:hover{color:#fff}
+.style{font-size:12px;color:#cfc8c0}
+.lib button{font-size:11px;color:#cfc8c0}
+button,select,.seg button,.pbar .seg button,.ph>button,.hist button,.tpls button,.bgp button,.row2 button,#recentre{min-height:36px}
+.chips button{min-height:36px;font-size:12px}
+.link,.link:hover{min-height:36px}
+.chk{min-height:36px;margin:6px 0;cursor:pointer}
+.chk input{width:20px;height:20px}
+.chk input:checked::after{width:10px;height:5px}
+button.busy,button.busy:disabled{opacity:1;cursor:progress;background:linear-gradient(90deg,var(--brand) var(--p,100%),var(--btn) var(--p,100%));color:#fff}
+@media (pointer:coarse){
+  button,select,.seg button,.pbar .seg button,.ph>button,.hist button,.tpls button,.bgp button,.chips button,.row2 button,.pbar #recentre,.pbar #play,.pbar button,.link,.link:hover,summary,.chk{min-height:44px}
+  .chk input{width:24px;height:24px}
+  .wks,.fillrow .wks{height:44px}
+  input[type=color]{height:44px}
+}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<div class="stage">
+  <div id="frame"><canvas id="c" aria-label="3D stage"></canvas><div class="loading" id="loading">Loading the 3D engine…</div></div>
+  <div class="brand">FORME</div>
+  <p class="st" id="st" role="status"></p>
+  <div class="dock glass">
+    <div class="seg" id="gizmo" role="group" aria-label="Edit mode"><button data-m="translate" class="on">Move</button><button data-m="rotate">Rotate</button><button data-m="scale">Scale</button></div>
+  </div>
+</div>
+<button id="show" class="glass">Show panel <kbd>H</kbd></button>
+<aside id="panel" class="glass" aria-label="Controls">
+  <header class="ph"><b>Forme</b><span class="hist"><button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶ Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">Redo ↷</button></span><button id="hide" title="Hide the panel">Hide <kbd>H</kbd></button>
+    <div class="pbar"><button id="play" class="pri" aria-pressed="false">Pause</button><span class="pl" id="speedL">Speed</span><div class="seg" id="rate" role="group" aria-label="Animation speed"><button data-r="0.25">¼×</button><button data-r="0.5">½×</button><button data-r="1">1×</button><button data-r="1.5">1½×</button><button data-r="2">2×</button></div></div>
+    <div class="pbar"><label for="fill" class="pl0">Size in frame</label><output id="fillOut"></output><button id="recentre" title="Move the shape to the middle, face it front on and fit it to the frame">Re-centre</button></div>
+    <div class="pbar fillrow"><input type="range" id="fill" min="0.4" max="1.4" step="0.01" aria-label="Size in frame"></div>
+    <div class="pbar"><span class="pl0">Spin</span><div class="seg" id="spinDir" role="group" aria-label="Spin direction"><button data-v="-1" title="Spin to the left">↺ Left</button><button data-v="0">Off</button><button data-v="1" title="Spin to the right">↻ Right</button></div></div>
+    <div class="pbar"><span class="pl0">Turns</span><div class="seg" id="turns" role="group" aria-label="Turns per loop"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
+    <div class="pbar"><label for="tilt" class="pl0">Tilt</label><input type="range" id="tilt" min="-45" max="45" step="1"><output id="tiltOut"></output></div>
+    <label class="chk fitchk"><input type="checkbox" id="autofit"> Keep the shape framed as it changes</label>
+    <div class="pbar"><span class="pl0">Look</span><div class="seg" id="look" role="group" aria-label="Render look"><button data-v="sharp">Sharp</button><button data-v="lofi">Lo-fi</button><button data-v="stipple">Stipple</button><button data-v="dither">Dither</button></div></div>
+    <div class="pbar" id="dotRow" hidden><label for="dot" class="pl0">Dot size</label><input type="range" id="dot" min="1" max="4" step="0.1"><output id="dotOut"></output></div>
+    <p class="fitchk resn" id="resNote"></p>
+  </header>
+  <p class="sub">Drag to orbit. Scroll or pinch to zoom.</p>
+  <details><summary>Style</summary>
+    <div class="styles" id="styles"></div>
+  </details>
+  <details><summary>Create</summary>
+    <textarea id="prompt" placeholder="e.g. a fluffy pink donut, spinning slowly"></textarea>
+    <div class="row2"><button id="create" class="pri">Make it</button><button id="createNew" hidden>Start new scene</button></div>
+    <label class="chk" id="aiWrap" hidden><input type="checkbox" id="useAI"> Let Claude read the prompt</label>
+    <div class="chips" id="examples"></div>
+    <p class="note" id="pmsg"></p>
+  </details>
+  <details><summary>Templates</summary><div class="tpls" id="tpls"></div></details>
+  <details><summary>Shape library</summary><div class="lib" id="lib"></div><input type="file" id="modelFile" accept=".glb,.gltf,.bin,.obj,.mtl,.stl,.ply,.fbx,.png,.jpg,.jpeg,model/gltf-binary,model/gltf+json,model/stl,model/obj" multiple hidden><p class="note">Upload a GLB, GLTF, OBJ, STL, PLY or FBX file, or drop one on the page. Uploads stay in this browser.</p></details>
+  <details><summary>Object</summary><div id="ed"></div></details>
+  <details><summary>Background</summary>
+      <div class="bgp" id="bgPresets"></div>
+      <div class="row full"><label for="bgMode">Type</label><select id="bgMode"><option value="style">Style default</option><option value="solid">Solid colour</option><option value="linear">Vertical gradient</option><option value="radial">Radial gradient</option><option value="glow">Colour with bottom glow</option></select></div>
+      <div class="row full" id="bg1Row" hidden><label for="bg1">Colour</label><input type="color" id="bg1"></div>
+      <div class="row full" id="bg2Row" hidden><label for="bg2">Colour</label><input type="color" id="bg2"></div>
+      <div class="row full" id="bg3Row" hidden><label for="bg3">Colour</label><input type="color" id="bg3"></div>
+      <div class="row full"><label for="floor">Floor</label><select id="floor"><option value="none">No floor</option><option value="shadow">Soft shadow</option><option value="mirror">Glossy reflection</option><option value="both">Reflection and shadow</option></select></div>
+      <div class="row"><label for="floorOp">Floor strength</label><input type="range" id="floorOp" min="0" max="1" step="0.01"><output></output></div>
+      <div class="row"><label for="floorY">Floor height</label><input type="range" id="floorY" min="-3.5" max="-0.5" step="0.05"><output></output></div>
+  </details>
+  <details><summary>Lighting</summary>
+      <div class="row"><label for="exposure">Exposure</label><input type="range" id="exposure" min="0.4" max="2.2" step="0.01"><output></output></div>
+      <div class="row"><label for="envI">Reflections</label><input type="range" id="envI" min="0" max="3" step="0.01"><output></output></div>
+      <div class="row"><label for="envRot">Light direction</label><input type="range" id="envRot" min="0" max="360" step="1"><output></output></div>
+      <div class="row"><label for="key">Key light</label><input type="range" id="key" min="0" max="6" step="0.05"><output></output></div>
+      <div class="row"><label for="keyEl">Light height</label><input type="range" id="keyEl" min="5" max="85" step="1"><output></output></div>
+      <label class="chk"><input type="checkbox" id="shadows"> Cast shadows from the key light</label>
+      <div class="row"><label for="glow">Glow</label><input type="range" id="glow" min="0" max="2" step="0.01"><output></output></div>
+      <div class="row"><label for="glowThr">Glow threshold</label><input type="range" id="glowThr" min="0" max="1.5" step="0.01"><output></output></div>
+      <div class="row"><label for="glowR">Glow spread</label><input type="range" id="glowR" min="0" max="1" step="0.01"><output></output></div>
+      <label class="chk"><input type="checkbox" id="sparkles"> Sparkle glints</label>
+      <button class="link" id="styleLight">Reset lighting and grain to the style</button>
+  </details>
+  <details><summary>Grain</summary>
+      <div class="row"><label for="grain">Amount</label><input type="range" id="grain" min="0" max="0.8" step="0.01"><output></output></div>
+      <div class="row"><label for="gsize">Size</label><input type="range" id="gsize" min="1" max="4" step="0.1"><output></output></div>
+      <label class="chk"><input type="checkbox" id="gcol"> Colour grain</label>
+      <div class="row"><label for="vig">Vignette</label><input type="range" id="vig" min="0" max="1" step="0.01"><output></output></div>
+  </details>
+  <details><summary>Framing and animation</summary>
+      <div class="row"><label for="loop">Loop length</label><input type="range" id="loop" min="2" max="20" step="0.5"><output></output></div>
+      <div class="row"><label for="orbit">Camera orbit</label><input type="range" id="orbit" min="0" max="3" step="1"><output></output></div>
+      <div class="row full"><label for="fmt">Canvas</label><select id="fmt">
+        <option value="1080x1080">Square 1080 × 1080</option><option value="1080x1350">Portrait 1080 × 1350</option>
+        <option value="1080x1920">Story 1080 × 1920</option><option value="1920x1080">Wide 1920 × 1080</option>
+        <optgroup label="High resolution"><option value="2160x2160">Square 4K 2160 × 2160</option><option value="2160x2700">Portrait 4K 2160 × 2700</option><option value="2160x3840">Story 4K 2160 × 3840</option><option value="3840x2160">Wide 4K 3840 × 2160</option><option value="4096x4096">Square 4096 × 4096</option></optgroup></select></div>
+      <div class="row full"><label for="quality">Preview</label><select id="quality">
+        <option value="1">Sharp</option><option value="0.75" selected>Balanced</option><option value="0.5">Fast</option></select></div>
+      <p class="note">Spin, float and orbit speeds are counted per loop, so every recording repeats without a jump.</p>
+  </details>
+  <details><summary>Export</summary>
+      <div class="row full"><label for="pngScale">Size</label><select id="pngScale"><option value="1">1× canvas</option><option value="2" selected>2× canvas</option><option value="3">3× canvas</option></select></div>
+      <label class="chk"><input type="checkbox" id="incBg" checked> Include background</label>
+      <div class="row2"><button id="png" class="pri">Download PNG</button></div>
+      <div class="row full" style="margin-top:14px"><label for="rlen">Video length</label><select id="rlen"><option value="loop">One loop</option><option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="20">20 s</option></select></div>
+      <div class="row2"><button id="vid">Record video</button></div>
+  </details>
+</aside>
+<script type="module" src="./app.js?v=20261206b"></script>
+</body>
+</html>
