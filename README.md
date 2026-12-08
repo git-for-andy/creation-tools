@@ -27,3 +27,9 @@ Lives in `mirror/`. It is a single self-contained WebGL page with no build step;
 Realistic print effects for an image layer and a text layer on top: halftone (mono, duotone or CMYK with GCR, six dot shapes), risograph (grain, dots or lines with misregistration, ink skip, mottle and roller streaks) and dither (error diffusion and ordered methods, with optional colour matching). Up to three riso or process inks, nine paper stocks with tooth, fibres, flecks, crumple and folds, an Inspect loupe that shows the print at full export resolution, and PNG export up to 8000 px or A2 at 300 dpi, tagged with its dpi.
 
 Lives in `press/`. It is a static page with no build step; open `press/index.html` through the GitHub Pages site or any local web server (it uses Web Workers).
+
+## Glass
+
+Glass refraction over an image layer, with a text layer behind or in front of the glass. 15 styles (fluted, reeded, prism ridges, waffle, glass block, honeycomb, bubbles, pyramids, ripple, wave, rain, hammered, flemish, frosted, twist) with cell size, relief, depth, angle, dispersion, sheen, highlights, light angle, frost and tint. Seamless looping motions (slide, drift, sweep, breathe, spin, scale), PNG export up to 8000 px at 300 dpi rendered in tiles, and video export (MP4 or WebM) at 720p, 1080p or 4K.
+
+Lives in `glass/`. It is a static page with no build step; open `glass/index.html` through the GitHub Pages site or any local web server.
