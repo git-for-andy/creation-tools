@@ -30,7 +30,7 @@ Lives in `press/`. It is a static page with no build step; open `press/index.htm
 
 ## Glass
 
-Glass refraction over an image layer, with a text layer behind or in front of the glass. 16 styles (fluted, reeded, prism ridges, waffle, glass block, honeycomb, bubbles, pyramids, ripple, wave, rain, hammered, flemish, frosted, twist, capsules) with cell size, relief, depth, angle, dispersion, sheen, highlights, light angle, frost and tint. Seamless looping motions (slide, drift, sweep, breathe, spin, scale), PNG export up to 8000 px at 300 dpi rendered in tiles, and video export (MP4 or WebM) at 720p, 1080p or 4K.
+Glass refraction over an image layer, with a text layer behind or in front of the glass. 16 styles (fluted, reeded, prism ridges, waffle, glass block, honeycomb, bubbles, pyramids, ripple, wave, rain, hammered, flemish, frosted, twist, stacked panes) with cell size, relief, depth, angle, dispersion, sheen, highlights, light angle, frost and tint. Seamless looping motions (slide, drift, sweep, breathe, spin, scale), PNG export up to 8000 px at 300 dpi rendered in tiles, and video export (MP4 or WebM) at 720p, 1080p or 4K.
 
 Lives in `glass/`. It is a static page with no build step; open `glass/index.html` through the GitHub Pages site or any local web server.
 
