@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,32 +7,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-/* Index of the tools, in the same visual system as Forme: warm dark ground, glass cards, JetBrains Mono. */
-:root{color-scheme:dark;--ink:#ece7e1;--mute:#a49d95;--line:rgba(255,255,255,.12);--glass:rgba(30,27,25,.62);--brand:#625eff}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;min-height:100vh;color:var(--ink);font:13px/1.5 "JetBrains Mono",ui-monospace,Menlo,monospace;background:radial-gradient(120% 90% at 30% 20%,#221f1c,#121110)}
-main{max-width:960px;margin:0 auto;padding:56px 24px}
-h1{font-weight:600;font-size:14px;letter-spacing:.08em;margin:0 0 32px}
-ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
-a{display:flex;gap:16px;align-items:flex-start;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--glass);color:inherit;text-decoration:none;transition:border-color .15s,background-color .15s;height:100%}
-a:hover{border-color:var(--brand);background:rgba(98,94,255,.12)}
-a:focus-visible{outline:1.5px solid #bfe2fa;outline-offset:2px}
-img{width:40px;height:40px;flex:none}
-b{display:block;font-weight:600;font-size:13.5px;margin-bottom:4px}
-span{color:var(--mute);font-size:12px}
-</style>
+<link rel="stylesheet" href="ui.css?v=1">
 </head>
-<body>
-<main>
-  <h1>CREATION TOOLS</h1>
-  <ul>
-    <li><a href="forme/"><img src="forme/favicon.svg" alt=""><div><b>Forme</b><span>Stylised 3D objects with glass, chrome, iridescent and fur materials. PNG and loop video export.</span></div></a></li>
-    <li><a href="dazzle/"><img src="dazzle/favicon.svg" alt=""><div><b>Dazzle</b><span>Black-and-white dazzle patterns in perspective. PNG export up to 8K.</span></div></a></li>
-    <li><a href="mirror/"><img src="mirror/favicon.svg" alt=""><div><b>Mirror</b><span>Liquid mirror type: words or images reflected outward in melting frames. PNG export up to 4×.</span></div></a></li>
-    <li><a href="press/"><img src="press/favicon.svg" alt=""><div><b>Press</b><span>Halftone, riso and dither prints of an image and a text layer, on realistic paper. PNG export up to 8K or A2 at 300 dpi.</span></div></a></li>
-    <li><a href="glass/"><img src="glass/favicon.svg" alt=""><div><b>Glass</b><span>Refracted glass over an image and text: fluted, reeded, block, ripple and 11 more. Looping animations, PNG up to 8K and video export.</span></div></a></li>
-    <li><a href="tube/"><img src="tube/favicon.svg" alt=""><div><b>Tube</b><span>Analogue video and CRT emulation for images and video: PAL and NTSC signal, feedback, circuit bending, Rorschach, Chroma Crusher. PNG up to 8K and video export.</span></div></a></li>
+<body class="!overflow-auto min-h-screen bg-base-100 text-base-content">
+<header class="navbar max-w-[960px] mx-auto px-6 pt-8"><h1 class="text-sm font-semibold tracking-[.08em]">CREATION TOOLS</h1></header>
+<main class="max-w-[960px] mx-auto px-6 pb-14 pt-4">
+  <ul class="grid gap-3.5 grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
+    <li><a href="forme/" class="card card-border bg-base-200 h-full transition-colors hover:border-primary hover:bg-primary/10"><div class="card-body flex-row items-start gap-4 p-[18px]"><img class="size-10 flex-none" src="forme/favicon.svg" alt=""><div><h2 class="card-title text-[13.5px] mb-1">Forme</h2><p class="text-xs text-base-content/60">Stylised 3D objects with glass, chrome, iridescent and fur materials. PNG and loop video export.</p></div></div></a></li>
+    <li><a href="dazzle/" class="card card-border bg-base-200 h-full transition-colors hover:border-primary hover:bg-primary/10"><div class="card-body flex-row items-start gap-4 p-[18px]"><img class="size-10 flex-none" src="dazzle/favicon.svg" alt=""><div><h2 class="card-title text-[13.5px] mb-1">Dazzle</h2><p class="text-xs text-base-content/60">Black-and-white dazzle patterns in perspective. PNG export up to 8K.</p></div></div></a></li>
+    <li><a href="mirror/" class="card card-border bg-base-200 h-full transition-colors hover:border-primary hover:bg-primary/10"><div class="card-body flex-row items-start gap-4 p-[18px]"><img class="size-10 flex-none" src="mirror/favicon.svg" alt=""><div><h2 class="card-title text-[13.5px] mb-1">Mirror</h2><p class="text-xs text-base-content/60">Liquid mirror type: words or images reflected outward in melting frames. PNG export up to 4×.</p></div></div></a></li>
+    <li><a href="press/" class="card card-border bg-base-200 h-full transition-colors hover:border-primary hover:bg-primary/10"><div class="card-body flex-row items-start gap-4 p-[18px]"><img class="size-10 flex-none" src="press/favicon.svg" alt=""><div><h2 class="card-title text-[13.5px] mb-1">Press</h2><p class="text-xs text-base-content/60">Halftone, riso and dither prints of an image and a text layer, on realistic paper. PNG export up to 8K or A2 at 300 dpi.</p></div></div></a></li>
+    <li><a href="glass/" class="card card-border bg-base-200 h-full transition-colors hover:border-primary hover:bg-primary/10"><div class="card-body flex-row items-start gap-4 p-[18px]"><img class="size-10 flex-none" src="glass/favicon.svg" alt=""><div><h2 class="card-title text-[13.5px] mb-1">Glass</h2><p class="text-xs text-base-content/60">Refracted glass over an image and text: fluted, reeded, block, ripple and 11 more. Looping animations, PNG up to 8K and video export.</p></div></div></a></li>
+    <li><a href="tube/" class="card card-border bg-base-200 h-full transition-colors hover:border-primary hover:bg-primary/10"><div class="card-body flex-row items-start gap-4 p-[18px]"><img class="size-10 flex-none" src="tube/favicon.svg" alt=""><div><h2 class="card-title text-[13.5px] mb-1">Tube</h2><p class="text-xs text-base-content/60">Analogue video and CRT emulation for images and video: PAL and NTSC signal, feedback, circuit bending, Rorschach, Chroma Crusher. PNG up to 8K and video export.</p></div></div></a></li>
   </ul>
 </main>
 </body>

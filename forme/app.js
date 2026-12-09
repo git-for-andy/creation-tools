@@ -1219,7 +1219,7 @@ $('styles').addEventListener('click', e => {
   rebuildAll(); commit();
 });
 const TPL_SW = { 'Screw drive': 'linear-gradient(90deg,#101114 50%,#d9dce1 50%)', 'Candy heart': 'conic-gradient(#ff2a8c,#25e05a,#1f6cff,#ff2a8c)', 'Glass scribble': '#3a3a3e', 'Iridescent spikes': 'linear-gradient(135deg,#ff4fd8,#3be6ff,#ffd84a)', 'Lavender squiggle': 'linear-gradient(135deg,#c9b9ff,#6a66d6)', 'Chrome spirals': 'linear-gradient(135deg,#dfe6ff,#4b5a8a)', 'Fluffy blob': 'linear-gradient(135deg,#ff6a1f,#ff6ad5,#7ee03a)', 'Prism band': 'conic-gradient(#ff2030,#ffe820,#30ff60,#20d0ff,#b030ff,#ff2030)', 'Holo nut': 'linear-gradient(135deg,#ff6b8a,#ffd27a,#7dffb0,#7ab8ff)', 'Frosted asterisk': 'linear-gradient(135deg,#ff5a3a,#ffd41a 50%,#9a4cff)', 'Stone tablet': 'linear-gradient(135deg,#c4c1ba 50%,#d9c83a 50%)', 'Stone medallion': 'linear-gradient(135deg,#c4c1ba 50%,#3db83a 50%)', 'Stone crescent': 'linear-gradient(135deg,#c4c1ba 50%,#5b48c8 50%)', 'Chrome thorns': 'linear-gradient(135deg,#e8eeff,#ff9ad8 40%,#3f6ed8 60%)', 'Chrome flames': 'linear-gradient(135deg,#9fd8ff,#c0581a 50%,#f2121c 60%)', 'Neon slime': 'linear-gradient(135deg,#e8e4f4,#3dff6e 40%,#10285e 60%)' };
-$('tpls').innerHTML = Object.keys(TEMPLATES).map(n => `<button data-t="${esc(n)}"><i style="background:${TPL_SW[n]}"></i>${esc(n)}</button>`).join('');
+$('tpls').innerHTML = Object.keys(TEMPLATES).map(n => `<button class="btn btn-sm" data-t="${esc(n)}"><i style="background:${TPL_SW[n]}"></i>${esc(n)}</button>`).join('');
 $('tpls').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { loadTemplate(b.dataset.t); status('Loaded the ' + b.dataset.t + ' template.'); } });
 /* ---- uploaded 3D models: GLB / GLTF / OBJ / STL / PLY / FBX, kept in this browser's IndexedDB ---- */
 const UP_IDS = [], MODEL_EXT = /\.(glb|gltf|obj|stl|ply|fbx)$/i, MAX_TRIS = 800000;
@@ -1288,7 +1288,7 @@ document.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [
 document.addEventListener('drop', e => { const fs = [...(e.dataTransfer?.files || [])]; if (fs.some(f => MODEL_EXT.test(f.name))) { e.preventDefault(); addModelFiles(fs); } });
 renderLib();
 const EXAMPLES = ['prism acrylic ring', 'holo frosted glass hex nut', 'red frosted resin gear', 'carved stone tablet', 'liquid chrome flames', 'chrome thorn web', 'neon slime web', 'fluffy pink donut', 'a spinning glass knot', 'iridescent spiky ball', 'big chrome coil, floating', 'lavender squiggle', 'speckled gem, tumbling'];
-$('examples').innerHTML = EXAMPLES.map(x => `<button data-x="${esc(x)}">${esc(x)}</button>`).join('');
+$('examples').innerHTML = EXAMPLES.map(x => `<button class="btn btn-sm" data-x="${esc(x)}">${esc(x)}</button>`).join('');
 $('examples').addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (b) { $('prompt').value = b.dataset.x; $('prompt').focus(); } });
 
 // thumbnails rendered once, in idle slices
@@ -1313,7 +1313,7 @@ function swatchFor(o) { return o.finish === 'irid' ? 'linear-gradient(135deg,#ff
 function renderList() { $('lib').querySelectorAll('[data-sh]').forEach(b => b.classList.toggle('on', b.dataset.sh === S.objects[0]?.shape)); }
 function select(id) { sel = id; attachGizmo(); renderList(); renderEditor(); }
 
-const rowR = (k, label, min, max, step, val, fmt = v => (+v).toFixed(2)) => `<div class="row"><label for="e-${k}">${label}</label><input type="range" id="e-${k}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${val}"><output>${fmt(val)}</output></div>`;
+const rowR = (k, label, min, max, step, val, fmt = v => (+v).toFixed(2)) => `<div class="row"><label for="e-${k}">${label}</label><input class="range range-primary range-xs" type="range" id="e-${k}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${val}"><output>${fmt(val)}</output></div>`;
 const opt = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(typeof v === 'string' ? v : v.name)}</option>`).join('');
 function renderEditor(light) {
   const o = S.objects.find(x => x.id === sel) || S.objects[0];
@@ -1321,12 +1321,12 @@ function renderEditor(light) {
   if (light) { for (const el of $('ed').querySelectorAll('[data-k]')) { const k = el.dataset.k; let v; if (k.startsWith('pos')) v = o.pos[+k[3]]; else if (k.startsWith('rot')) v = o.rot[+k[3]]; else v = o[k]; if (v === undefined || document.activeElement === el) continue; el.value = v; const out = (el.closest('.row') || el.parentElement).querySelector('output'); if (out) out.textContent = k.startsWith('rot') ? Math.round(v) + '°' : (+v).toFixed(2); } return; }
   const s = SH[o.shape];
   $('ed').innerHTML = `
-    <div class="row full"><label for="e-shape">Shape</label><select id="e-shape" data-k="shape">${opt(Object.fromEntries(allShapes().map(i => [i, SH[i].name])), o.shape)}</select></div>
-    <div class="row full"><label for="e-finish">Finish</label><select id="e-finish" data-k="finish">${opt(FIN, o.finish)}</select></div>
+    <div class="row full"><label for="e-shape">Shape</label><select class="select select-sm" id="e-shape" data-k="shape">${opt(Object.fromEntries(allShapes().map(i => [i, SH[i].name])), o.shape)}</select></div>
+    <div class="row full"><label for="e-finish">Finish</label><select class="select select-sm" id="e-finish" data-k="finish">${opt(FIN, o.finish)}</select></div>
     <div class="row full"><label for="e-color">${o.finish === 'glass' ? 'Glass tint' : o.finish === 'fur' || o.finish === 'satin' || o.finish === 'steel' || o.finish === 'gold' || o.finish === 'speckle' ? 'Colour' : 'Tint'}</label><input type="color" id="e-color" data-k="color" value="${esc(o.color)}"></div>
     ${rowR('fx', FIN[o.finish].fxLabel, 0, 1, .01, o.fx)}
     ${s.a ? rowR('amount', s.a, 0, 1, .01, o.amount) : ''}${s.t ? rowR('thick', s.t, 0, 1, .01, o.thick) : ''}
-    ${['blob', 'spiky', 'scribble', 'bubbles'].includes(o.shape) ? '<div class="row full"><label></label><button type="button" id="e-reroll">New random variation</button></div>' : ''}
+    ${['blob', 'spiky', 'scribble', 'bubbles'].includes(o.shape) ? '<div class="row full"><label></label><button class="btn btn-sm" type="button" id="e-reroll">New random variation</button></div>' : ''}
     ${rowR('size', 'Size', .1, 4, .01, o.size)}
     ${rowR('pos0', 'Left / right', -5, 5, .01, o.pos[0])}${rowR('pos1', 'Up / down', -4, 4, .01, o.pos[1])}${rowR('pos2', 'Near / far', -5, 5, .01, o.pos[2])}
     ${rowR('rot0', 'Tilt X', -180, 180, 1, o.rot[0], v => Math.round(v) + '°')}${rowR('rot1', 'Turn Y', -180, 180, 1, o.rot[1], v => Math.round(v) + '°')}${rowR('rot2', 'Roll Z', -180, 180, 1, o.rot[2], v => Math.round(v) + '°')}
@@ -1357,7 +1357,7 @@ for (const k of sceneKeys) $(k).addEventListener('input', e => {
   if (k === 'bgMode' && S.bgMode !== 'style') { const sb = STYLES[S.style].bg; if (sb[0] !== 'irid') { S.bg1 = sb[1]; S.bg2 = sb[2] || sb[1]; S.bg3 = sb[3] || sb[2] || sb[1]; } }
   syncScene(); if (k.startsWith('bg')) applyEnv(); if (k === 'fill') { if (!S.autofit) { S.autofit = true; syncScene(); } refit(true); } else if (k === 'autofit' && S.autofit) refit(true); commitSoon();
 });
-$('bgPresets').innerHTML = BG_PRESETS.map((p, i) => `<button data-i="${i}" title="${esc(p[0])}" aria-label="${esc(p[0])} background"><i style="background:${bgCss(p)}"></i>${esc(p[0])}</button>`).join('');
+$('bgPresets').innerHTML = BG_PRESETS.map((p, i) => `<button class="btn btn-sm" data-i="${i}" title="${esc(p[0])}" aria-label="${esc(p[0])} background"><i style="background:${bgCss(p)}"></i>${esc(p[0])}</button>`).join('');
 $('bgPresets').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const p = BG_PRESETS[+b.dataset.i]; S.bgMode = p[1]; S.bg1 = p[2]; S.bg2 = p[3] || p[2]; S.bg3 = p[4] || p[3] || p[2]; applyEnv(); syncScene(); commit(); });
 $('styleLight').onclick = () => { const st = STYLES[S.style]; for (const k of STYLE_KEYS) S[k] = st[k]; syncScene(); commit(); };
 $('quality').value = quality; $('quality').addEventListener('input', e => { quality = +e.target.value; });
@@ -1377,7 +1377,7 @@ const curObj = () => S.objects.find(x => x.id === sel) || S.objects[0];
 function segOn(id, val) { $(id).querySelectorAll('button').forEach(b => { const on = b.dataset.v === String(val); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
 function animUI() {
   const o = curObj(), rig = o && SH[o.shape] && SH[o.shape].rig, a = o ? o.anim : 'turn';
-  $('motions').innerHTML = Object.entries(ANIMS).filter(([k]) => k !== 'drive' || rig).map(([k, nm]) => `<button type="button" data-v="${k}" class="${k === a ? 'on' : ''}" aria-pressed="${k === a}">${nm}</button>`).join('');
+  $('motions').innerHTML = Object.entries(ANIMS).filter(([k]) => k !== 'drive' || rig).map(([k, nm]) => `<button type="button" data-v="${k}" class="btn btn-sm ${k === a ? 'on' : ''}" aria-pressed="${k === a}">${nm}</button>`).join('');
   segOn('spinDir', S.spinDir === -1 ? -1 : 1); segOn('cycles', o ? o.speed : 1); segOn('axis', o ? o.axis : 'y');
   $('dirRow').hidden = !DIR_ANIMS.has(a); $('cycRow').hidden = a === 'none'; $('axisRow').hidden = !AXIS_ANIMS.has(a); $('tiltRow').hidden = a !== 'turn' && a !== 'step';
   $('animNote').textContent = (o ? ANIM_NOTES[a] || '' : 'Pick a shape first.') + ' Every motion repeats exactly once per loop, so recordings never jump.';
@@ -1512,12 +1512,12 @@ function shareCard(blob, name, fallback) {
   const canFiles = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
   document.getElementById('shareCard')?.remove();
   const isVid = file.type.startsWith('video'), mb = (blob.size / 1048576).toFixed(1);
-  const c = document.createElement('div'); c.id = 'shareCard'; c.className = 'glass'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Save your ' + (isVid ? 'video' : 'image'));
-  c.innerHTML = `<div class="sc-t">${isVid ? 'Video' : 'Image'} ready <span>${mb} MB</span></div><div class="sc-b"><button class="pri" id="scPhotos">Save to Photos</button><button id="scFile">Save as file</button><button id="scX" aria-label="Close">✕</button></div><p class="sc-h">${canFiles ? `In the share sheet, tap <b>${isVid ? 'Save Video' : 'Save Image'}</b>.` : isVid ? 'Your browser can’t send videos to Photos directly. Tap <b>Save as file</b>, then in the download bar tap <b>Open in…</b> and choose <b>Save Video</b>.' : 'Opens the image: press and hold it, then tap <b>Save to Photos</b>.'}</p>`;
+  const c = document.createElement('div'); c.id = 'shareCard'; c.className = 'card card-border bg-base-200 shadow-xl'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Save your ' + (isVid ? 'video' : 'image'));
+  c.innerHTML = `<div class="sc-t">${isVid ? 'Video' : 'Image'} ready <span>${mb} MB</span></div><div class="sc-b"><button class="btn btn-sm btn-primary pri" id="scPhotos">Save to Photos</button><button class="btn btn-sm" id="scFile">Save as file</button><button class="btn btn-sm" id="scX" aria-label="Close">✕</button></div><p class="sc-h">${canFiles ? `In the share sheet, tap <b>${isVid ? 'Save Video' : 'Save Image'}</b>.` : isVid ? 'Your browser can’t send videos to Photos directly. Tap <b>Save as file</b>, then in the download bar tap <b>Open in…</b> and choose <b>Save Video</b>.' : 'Opens the image: press and hold it, then tap <b>Save to Photos</b>.'}</p>`;
   document.body.appendChild(c);
   const viewer = () => {
     const url = URL.createObjectURL(blob), v = document.createElement('div'); v.id = 'photoView';
-    v.innerHTML = `<p>Press and hold the image, then tap <b>Save to Photos</b>.</p><img alt="Your Forme image" src="${url}"><button id="pvX">Done</button>`;
+    v.innerHTML = `<p>Press and hold the image, then tap <b>Save to Photos</b>.</p><img alt="Your Forme image" src="${url}"><button class="btn btn-sm" id="pvX">Done</button>`;
     document.body.appendChild(v); v.querySelector('#pvX').onclick = () => { v.remove(); URL.revokeObjectURL(url); };
   };
   const btn = c.querySelector('#scPhotos');
@@ -1587,74 +1587,3 @@ function commitOut(out) {
 document.addEventListener('keydown', e => { const out = e.target.closest && e.target.closest('.row output'); if (!out) return; if (e.key === 'Enter') { e.preventDefault(); out.blur(); } else if (e.key === 'Escape') { out.contentEditable = 'false'; out.blur(); } e.stopPropagation(); }, true);
 document.addEventListener('focusout', e => { const out = e.target.closest && e.target.closest('.row output'); if (out && out.isContentEditable) commitOut(out); });
 
-// wake sliders: each range input becomes a row of thin bars, solid up to the value and faint after it.
-// Every bar the value sweeps past takes a little energy from how fast it moved and springs up, then all of it
-// decays at one rate, so the tallest bars are always at the hand and the run tails off behind it.
-const WK_PITCH = 7, WK_MOTION = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const wkFrac = el => clamp((+el.value - +el.min) / ((+el.max - +el.min) || 1), 0, 1);
-function wakeify(el) {
-  if (el._wk) return el._wk;
-  const wrap = document.createElement('span'), tr = document.createElement('span');
-  wrap.className = 'wks'; tr.className = 'wks-track'; tr.setAttribute('aria-hidden', 'true');
-  el.parentNode.insertBefore(wrap, el); wrap.append(tr, el);
-  const st = el._wk = { wrap, tr, bars: [], energy: new Float32Array(0), at: wkFrac(el), lit: -2, down: false, lastX: 0, lastT: 0, speed: 0, raf: 0 };
-  const layout = () => {
-    const w = tr.clientWidth; if (!w) return; const n = Math.max(8, Math.floor((w + 4) / WK_PITCH));
-    if (n === st.bars.length) return;
-    tr.textContent = ''; st.bars = []; st.energy = new Float32Array(n); st.lit = -2;
-    for (let i = 0; i < n; i++) { const b = document.createElement('span'); b.className = 'wks-bar'; tr.append(b); st.bars.push(b); }
-    wkPaint(el);
-  };
-  st.layout = layout; new ResizeObserver(layout).observe(tr); layout();
-  const setFromX = x => {
-    const r = tr.getBoundingClientRect(), f = clamp((x - r.left) / (r.width || 1), 0, 1), old = el.value;
-    el.value = +el.min + f * (+el.max - +el.min);
-    if (el.value !== old) el.dispatchEvent(new Event('input', { bubbles: true }));
-  };
-  wrap.addEventListener('pointerdown', e => {
-    if (e.button) return; e.preventDefault(); try { wrap.setPointerCapture(e.pointerId); } catch (_) { }
-    st.down = true; st.lastX = e.clientX; st.lastT = performance.now(); st.speed = 0; el.focus({ preventScroll: true, focusVisible: false }); setFromX(e.clientX);
-  });
-  wrap.addEventListener('pointermove', e => {
-    if (!st.down) return; const now = performance.now(), dt = Math.max(.008, (now - st.lastT) / 1000);
-    st.speed = st.speed * .5 + Math.abs(e.clientX - st.lastX) / dt * .5; st.lastX = e.clientX; st.lastT = now; setFromX(e.clientX);
-  });
-  const up = () => { if (!st.down) return; st.down = false; el.dispatchEvent(new Event('change', { bubbles: true })); };
-  wrap.addEventListener('pointerup', up); wrap.addEventListener('pointercancel', () => { st.down = false; });
-  return st;
-}
-function wkPaint(el) {
-  const st = el._wk, n = st.bars.length; if (!n) return; const lit = Math.round(wkFrac(el) * (n - 1)), any = +el.value > +el.min || +el.min < 0;
-  const L = any ? lit : -1; if (L === st.lit) return; st.lit = L;
-  for (let i = 0; i < n; i++) st.bars[i].toggleAttribute('data-on', i <= L);
-}
-function wkLoop(st) {
-  if (st.raf) return; let prev = performance.now();
-  const run = now => {
-    const dt = Math.min(.05, (now - prev) / 1000), fall = Math.exp(-dt * 6.5); prev = now; let live = false;
-    for (let i = 0; i < st.energy.length; i++) {
-      const e0 = st.energy[i]; let e = e0 * fall; if (e < .002) e = 0; else live = true; st.energy[i] = e;
-      if (e0) { const b = st.bars[i]; b.style.transform = e ? `scaleY(${(1 + e * 1.6).toFixed(3)})` : ''; b.style.setProperty('--o', (.32 + .68 * Math.min(1, e * 1.6)).toFixed(3)); }
-    }
-    st.raf = live || st.down ? requestAnimationFrame(run) : 0;
-  };
-  st.raf = requestAnimationFrame(run);
-}
-// any change of value: wake the bars it swept (a key press is a small quick step), then repaint the fill
-function wkMove(el) {
-  const st = el._wk || wakeify(el), f = wkFrac(el), n = st.bars.length;
-  if (n && WK_MOTION && f !== st.at) {
-    const sp = st.down ? st.speed : 600, push = 1 - Math.exp(-sp / 900);
-    const a = Math.round(st.at * (n - 1)), b = Math.round(f * (n - 1));
-    for (let i = Math.min(a, b); i <= Math.max(a, b); i++) st.energy[i] = Math.max(st.energy[i], push);
-    wkLoop(st);
-  }
-  st.at = f; wkPaint(el);
-}
-document.addEventListener('input', e => { if (e.target.type === 'range' && e.target._wk) wkMove(e.target); });
-new MutationObserver(() => document.querySelectorAll('#panel input[type=range]').forEach(el => el._wk || wakeify(el))).observe($('panel'), { childList: true, subtree: true });
-// sliders made later (the object editor) and values set from code: pick them up and repaint without a wake
-(function sliderLoop() {
-  document.querySelectorAll('#panel input[type=range]').forEach(el => { const st = el._wk || wakeify(el); if (!st.bars.length) st.layout(); const f = wkFrac(el); if (f !== st.at && !st.raf) { st.at = f; } wkPaint(el); });
-  setTimeout(sliderLoop, 120);
-})();
