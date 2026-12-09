@@ -1357,7 +1357,7 @@ function select(id) { sel = id; attachGizmo(); renderList(); renderEditor(); }
 
 const rowR = (k, label, min, max, step, val, fmt = v => (+v).toFixed(2)) => `<div class="row"><label for="e-${k}">${label}</label><input class="range range-primary range-xs" type="range" id="e-${k}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${val}"><output>${fmt(val)}</output></div>`;
 const opt = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(typeof v === 'string' ? v : v.name)}</option>`).join('');
-const shapeRow = cur => `<div class="row full"><label for="e-shape">Shape</label><select class="select select-sm" id="e-shape" data-k="shape">${cur ? '' : '<option value="" selected disabled>Choose a shape…</option>'}<optgroup label="Shapes">${opt(Object.fromEntries(SHAPE_IDS.map(i => [i, SH[i].name])), cur)}</optgroup><optgroup label="Your models">${opt(Object.fromEntries(UP_IDS.map(i => [i, SH[i].name])), cur)}<option value="__upload">Upload a model…</option></optgroup></select></div>`;
+const shapeRow = cur => `<div class="row full"><label for="e-shape">Shape</label><select class="select select-sm" id="e-shape" data-k="shape">${cur ? '' : '<option value="" selected disabled>Choose a shape…</option>'}<optgroup label="Shapes">${opt(Object.fromEntries(SHAPE_IDS.map(i => [i, SH[i].name])), cur)}</optgroup><optgroup label="Your models">${opt(Object.fromEntries(UP_IDS.map(i => [i, SH[i].name])), cur)}<option value="__upload">Upload a model…</option></optgroup></select></div><div class="row full"><label></label><button class="btn btn-sm" type="button" id="e-upload" title="Upload a 3D model: GLB, GLTF, OBJ, STL, PLY or FBX. Uploads stay in this browser.">Upload model</button></div>`;
 function renderEditor(light) {
   const o = S.objects.find(x => x.id === sel) || S.objects[0];
   if (!o) { $('ed').innerHTML = shapeRow('') + '<p class="empty">Pick a shape to start.</p>'; return; }
@@ -1378,6 +1378,7 @@ function renderEditor(light) {
   const dm = $('e-delmodel'); if (dm) dm.onclick = () => deleteModel(o.shape);
   const rr = $('e-reroll'); if (rr) rr.onclick = () => { o.seed = Math.random(); buildVisual(o); commit(); };
 }
+$('ed').addEventListener('click', e => { if (e.target.closest('#e-upload')) $('modelFile').click(); });
 $('ed').addEventListener('input', e => {
   const el = e.target, k = el.dataset.k; if (!k) return; const o = S.objects.find(x => x.id === sel) || S.objects[0];
   if (k === 'shape') { if (el.value === '__upload') { el.value = o ? o.shape : ''; $('modelFile').click(); } else setShape(el.value); return; }
