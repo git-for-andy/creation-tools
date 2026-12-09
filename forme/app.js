@@ -200,6 +200,65 @@ def('runes', 'Rune stone', 'Glyphs', 'Relief depth', o => {
   const sd = o.seed * 50, W = 1.3, Hh = 1.6, rel = .05 + o.thick * .1, f = 1.6 + o.amount * 2, base = rectR(W, Hh);
   return slab(a => base(a) * (1 + (fbm2(Math.cos(a) * 2 + 3, Math.sin(a) * 2, sd) - .5) * .18), (x, y) => rel * sstep(.5, .56, fbm2(x * f * 1.7, y * f * .75, sd + 2)) + (fbm2(x * 5, y * 5, sd) - .5) * .035, .4, 360, 84);
 });
+// stamped stone pill: chamfered disc, three-diamond stamp on the front, score line on the back, worn and pitted all over
+function pillGeo(o) {
+  const sd = o.seed * 50, R = rng(o.seed + .17), W = .25 + o.amount * 1.1, H = .42 + o.thick * .5, Rf = .87, c = .055, q = o.q;
+  // signed distance to a rhombus with a 60° tip at the origin, its long axis along angle th, side s
+  const s = .5, hx = s * Math.sqrt(3) / 2, hy = s / 2;
+  const rhomb = (x, y, th) => { const ct = Math.cos(th), st = Math.sin(th); let u = x * ct + y * st - hx, v = Math.abs(-x * st + y * ct); u = Math.abs(u);
+    return (u / hx + v / hy - 1) * hx * hy / Math.hypot(hx, hy); };
+  const stamp = (x, y) => { const d = Math.min(rhomb(x, y, Math.PI / 2), rhomb(x, y, Math.PI * 7 / 6), rhomb(x, y, -Math.PI / 6)); return -.05 * sstep(0, -.028, d); };
+  const score = (x, y) => { const d = Math.abs(y + (vnoise2(x * 6, 3, sd) - .5) * .006) ; return -.04 * Math.max(0, 1 - (d / .034) ** 1.6) * sstep(.99, .9, Math.abs(x)); };
+  // pits: random bowls on a 3D grid, two sizes
+  const pitLayer = (px, py, pz, g, prob, rmin, rmax, salt) => {
+    const ix = Math.floor(px / g), iy = Math.floor(py / g), iz = Math.floor(pz / g); let h = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let k = -1; k <= 1; k++) {
+      const X = ix + a, Y = iy + b, Z = iz + k, h0 = hash2(X * 1.3 + Z * 7.1, Y + Z * 3.7, sd + salt); if (h0 > prob) continue;
+      const cx = (X + hash2(X, Y + Z * 5.3, sd + salt + 1)) * g, cy = (Y + hash2(X + Z * 2.9, Y, sd + salt + 2)) * g, cz = (Z + hash2(X + Y * 1.7, Z, sd + salt + 3)) * g;
+      const r = rmin + (rmax - rmin) * hash2(X, Y, sd + salt + 4) ** 2, d = Math.hypot(px - cx, py - cy, pz - cz) / r; if (d < 1) h = Math.min(h, -r * .55 * (1 - d * d));
+    } return h; };
+  // fibrous scratches: short thin grooves on a 2D grid
+  const scratches = (x, y, salt) => { const g = .16, ix = Math.floor(x / g), iy = Math.floor(y / g); let h = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const X = ix + a, Y = iy + b; if (hash2(X, Y, sd + salt) > .5) continue;
+      const cx = (X + hash2(X, Y, sd + salt + 1)) * g, cy = (Y + hash2(X, Y, sd + salt + 2)) * g, an = hash2(X, Y, sd + salt + 3) * Math.PI, L = .03 + .09 * hash2(X, Y, sd + salt + 4), w = .0035 + .004 * hash2(X, Y, sd + salt + 5);
+      const dx = x - cx, dy = y - cy, t = clamp(dx * Math.cos(an) + dy * Math.sin(an), -L, L), ex = dx - t * Math.cos(an), ey = dy - t * Math.sin(an), d = Math.hypot(ex, ey) / w;
+      if (d < 1) h = Math.min(h, -.006 * (1 - d * d) * (1 - (t / L) ** 2)); }
+    return h; };
+  const wear = (x, y, z, f2x, f2y, salt) => W * (pitLayer(x, y, z, .07, .45, .004, .014, 11) + pitLayer(x, y, z, .22, .3, .012, .03, 23) + scratches(f2x, f2y, salt) + (fbm2(f2x * 22, f2y * 22, sd + salt) - .5) * .004) + (fbm2(f2x * 2.5, f2y * 2.5, sd + salt + 40) - .5) * .008;
+  // chips knocked out of the two rims
+  const chip = (a, side) => { const n = vnoise2(a * 9 + side * 40, side * 7, sd + 60) * .65 + vnoise2(a * 31, side * 5 + 2, sd + 61) * .35; return W * Math.max(0, n - .6) * .22; };
+  const vtx = (reg, t, a, x0, y0) => { // one surface point: faces take x, y; the rim takes its angle a and t across its part
+    if (reg === 'f' || reg === 'k') { const fr = reg === 'f' ? 1 : -1; return [x0, y0, fr * (H / 2 + (fr > 0 ? stamp(x0, y0) : score(x0, y0)) + wear(x0, y0, fr * H / 2, x0 + (fr < 0 ? 5 : 0), y0, fr < 0 ? 7 : 0))]; }
+    const ca = Math.cos(a), sa = Math.sin(a); let r, z, nr, nz, d;
+    if (reg === 'cf' || reg === 'cb') { const fr = reg === 'cf' ? 1 : -1; r = Rf + (1 - Rf) * t; z = fr * (H / 2 - c * t); nr = Math.sin(sl); nz = fr * Math.cos(sl);
+      d = wear(ca * r, sa * r, z, ca * r + (fr < 0 ? 5 : 0), sa * r, fr < 0 ? 7 : 0) - chip(a, fr > 0 ? 0 : 1) * sstep(.4, 1, t); }
+    else { z = zc - 2 * zc * t; r = 1 + (vnoise2(a * 4, 9, sd) - .5) * .008; nr = 1; nz = 0; d = wear(ca, sa, z, a, z, 13) * .8 - chip(a, 0) * sstep(.25 * H, 0, zc - z) - chip(a, 1) * sstep(.25 * H, 0, z + zc); }
+    r += nr * d; z += nz * d; return [ca * r, sa * r, z]; };
+  const sl = Math.atan2(c, 1 - Rf), zc = H / 2 - c, N = 2 * Math.round(80 * q), nA = 4 * N, P = [], I = [], add = v => (P.push(v[0], v[1], v[2]), P.length / 3 - 1);
+  // faces: a square grid mapped onto the disc (concentric map), so there is no pinched centre; its edge has nA evenly spaced points
+  const face = reg => { const ids = [], edge = new Array(nA);
+    for (let gj = 0; gj <= N; gj++) for (let gi = 0; gi <= N; gi++) { const A = 2 * gi / N - 1, B = 2 * gj / N - 1; let r, ph;
+      if (A === 0 && B === 0) { r = 0; ph = 0; } else if (Math.abs(A) >= Math.abs(B)) { r = A; ph = Math.PI / 4 * B / A; } else { r = B; ph = Math.PI / 2 - Math.PI / 4 * A / B; }
+      const x = r * Math.cos(ph) * Rf, y = r * Math.sin(ph) * Rf, id = add(vtx(reg, 0, 0, x, y)); ids.push(id);
+      if (gi === 0 || gj === 0 || gi === N || gj === N) edge[((Math.round(Math.atan2(y, x) / TAU * nA) % nA) + nA) % nA] = id; }
+    const tri = []; for (let gj = 0; gj < N; gj++) for (let gi = 0; gi < N; gi++) { const a = ids[gj * (N + 1) + gi], b = ids[gj * (N + 1) + gi + 1], cc = ids[(gj + 1) * (N + 1) + gi + 1], d = ids[(gj + 1) * (N + 1) + gi];
+      (gi < N / 2) === (gj < N / 2) ? tri.push(a, b, cc, a, cc, d) : tri.push(a, b, d, b, cc, d); }
+    return { tri, edge }; };
+  const F = face('f'), K = face('k'), rows = [F.edge], nC = Math.round(14 * q), nB = Math.round(34 * q);
+  const ring = (reg, t) => { const r = []; for (let i = 0; i < nA; i++) r.push(add(vtx(reg, t, i / nA * TAU))); rows.push(r); };
+  for (let k = 1; k <= nC; k++) ring('cf', k / nC);
+  for (let k = 1; k < nB; k++) ring('b', k / nB);
+  for (let k = 0; k < nC; k++) ring('cb', 1 - k / nC);
+  rows.push(K.edge);
+  const side = []; for (let k = 0; k < rows.length - 1; k++) for (let i = 0; i < nA; i++) { const i2 = (i + 1) % nA, a = rows[k][i], b = rows[k][i2], cc = rows[k + 1][i2], d = rows[k + 1][i]; side.push(a, b, cc, a, cc, d); }
+  // orient each part outwards: test its triangles against the direction away from the centre
+  const V = k => [P[k * 3], P[k * 3 + 1], P[k * 3 + 2]], outward = (tri, hint) => { let sum = 0; for (let n = 0; n < tri.length; n += 3) { const p0 = V(tri[n]), p1 = V(tri[n + 1]), p2 = V(tri[n + 2]), e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]], h = hint(p0);
+      sum += (e1[1] * e2[2] - e1[2] * e2[1]) * h[0] + (e1[2] * e2[0] - e1[0] * e2[2]) * h[1] + (e1[0] * e2[1] - e1[1] * e2[0]) * h[2]; }
+    if (sum < 0) for (let n = 0; n < tri.length; n += 3) { const t = tri[n + 1]; tri[n + 1] = tri[n + 2]; tri[n + 2] = t; } for (const v of tri) I.push(v); };
+  outward(F.tri, () => [0, 0, 1]); outward(K.tri, () => [0, 0, -1]); outward(side, p => [p[0], p[1], p[2] * .2]);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
+}
+def('pill', 'Stamped pill', 'Wear', 'Thickness', pillGeo);
 // glass & resin objects
 // grid surface from a function (i, j) -> [x, y, z, nx, ny, nz]; winding follows the given normals
 function gridGeo(nu, nv, f) {
@@ -529,6 +588,7 @@ const FIN = {
   speckle: { name: 'Speckled stone', color: '#efe6e4', fxLabel: 'Speckles' },
   fur: { name: 'Fluffy fur', color: '#ff6a1f', fxLabel: 'Fur length' },
   stone: { name: 'Weathered stone', color: '#c4c1ba', fxLabel: 'Roughness' },
+  limestone: { name: 'Limestone', color: '#ddd4c2', fxLabel: 'Specks' },
   chrome: { name: 'Liquid chrome', color: '#ffffff', fxLabel: 'Blur' },
   steel: { name: 'Polished steel', color: '#e4e6ea', fxLabel: 'Roughness' },
   black: { name: 'Black chrome', color: '#101114', fxLabel: 'Roughness', fx: .1 },
@@ -638,6 +698,18 @@ function resinMat(color, fx) {
   m.customProgramCacheKey = () => 'resin2'; return m;
 }
 const GLSL_FBM = `float fbm(vec3 p){return vn(p)*.5+vn(p*2.03+7.)*.27+vn(p*4.1+3.)*.15+vn(p*8.3+1.)*.08;}`;
+function limestoneMat(color, fx) {
+  // pale limestone: soft mottling, sparse brown specks, fibrous streaks and a fine sandy grain
+  const m = new THREE.MeshStandardMaterial({ color, roughness: .93, metalness: 0 }), u = { uSp: { value: .15 + fx * .6 }, uBump: { value: .004 + fx * .008 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj=position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;uniform float uSp,uBump;\n' + GLSL_NOISE + GLSL_FBM + '\nfloat spk(vec3 p,float th){vec3 i=floor(p),f=fract(p);float s=hh(i+3.1);if(s>th)return 0.;vec3 o=vec3(hh(i),hh(i+11.3),hh(i+27.1))*.6+.2;float r=.1+.2*s/th;return 1.-smoothstep(r*.6,r,length(f-o));}\nfloat fib(vec3 p,mat3 R){vec3 q=R*p;return smoothstep(.8,.9,vn(q*vec3(4.,70.,70.)))*smoothstep(.45,.75,vn(p*3.+9.));}')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n{vec3 c=diffuseColor.rgb*(.94+.1*fbm(vObj*1.8+2.));c*=1.-.05*smoothstep(.5,.8,vn(vObj*7.));float sp=max(spk(vObj*14.,uSp*.35),spk(vObj*31.+5.,uSp*.6));c=mix(c,vec3(.33,.27,.2),sp*.85);mat3 R1=mat3(.8,.6,0.,-.6,.8,0.,0.,0.,1.),R2=mat3(.5,0.,-.87,0.,1.,0.,.87,0.,.5);float fb=max(fib(vObj,R1),fib(vObj+4.,R2));c=mix(c,c*.72,fb*uSp*1.2);c=mix(c,vec3(1.),spk(vObj*22.+7.,.25)*.25);diffuseColor.rgb=c;}')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{float hb=vn(vObj*160.)*.5+vn(vObj*70.)*.35+vn(vObj*24.)*.15;vec3 dpx=dFdx(-vViewPosition),dpy=dFdy(-vViewPosition);float dhx=dFdx(hb)*uBump,dhy=dFdy(hb)*uBump;vec3 r1=cross(dpy,normal),r2=cross(normal,dpx);float det=dot(dpx,r1);vec3 gv=sign(det)*(dhx*r1+dhy*r2);normal=normalize(abs(det)*normal-gv);}');
+  };
+  m.customProgramCacheKey = () => 'limestone'; return m;
+}
 function stoneMat(color, fx) {
   const m = new THREE.MeshStandardMaterial({ color, roughness: .96, metalness: 0 }), u = { uF: { value: 2.6 }, uDisp: { value: .02 + fx * .06 }, uBump: { value: .035 + fx * .08 } };
   m.onBeforeCompile = sh => {
@@ -668,6 +740,7 @@ function makeMaterial(fin, color, fx) {
     case 'speckle': return speckleMat(color, fx);
     case 'fur': { const m = furMat(color, fx); setFurColor(m, color); return m; }
     case 'stone': return stoneMat(color, fx);
+    case 'limestone': return limestoneMat(color, fx);
     case 'chrome': return new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness: .01 + fx * .16, clearcoat: 1, clearcoatRoughness: .02, envMapIntensity: 1.2 });
     case 'steel': return new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness: .13 + fx * .3, clearcoat: .25, clearcoatRoughness: .25, envMapIntensity: 1.1 });
     case 'black': return new THREE.MeshPhysicalMaterial({ color, metalness: .55, roughness: .05 + fx * .3, clearcoat: 1, clearcoatRoughness: .02 + fx * .1, envMapIntensity: 1.3 });
@@ -785,6 +858,7 @@ const TEMPLATES = {
   'Chrome spirals': { style: 'chrome', objs: [T('coil', 'satin', 1.45, [-1.8, .6, 0], { amount: .5, thick: .45, rot: [60, 0, 20], anim: 'spin' }), T('spiral', 'satin', 1.3, [1.7, 1.1, -.4], { color: '#d6d8de', amount: .6, thick: .3, rot: [70, 0, 0], anim: 'wobble' }), T('scribble', 'satin', 1.4, [.8, -1.1, 0], { thick: .4, amount: .5, seed: .77, anim: 'tumble' }), T('squiggle', 'pearl', 1.5, [0, .1, .4], { thick: .55, rot: [0, 0, 35], anim: 'float' }), T('infinity', 'satin', .85, [-2.0, -1.4, 0], { color: '#d6d8de', thick: .25, anim: 'spin', axis: 'z' }), T('ring', 'satin', .9, [2.4, -1.3, 0], { color: '#d6d8de', thick: .12, rot: [60, 20, 0], anim: 'spin', axis: 'x' })] },
   'Stone tablet': { style: 'rock', objs: [T('tablet', 'stone', 1.25, [0, -.55, 0], { amount: .4, anim: 'sway', phase: 0, rot: [0, -8, 0] }), T('sunburst', 'stone', .95, [0, 1.15, -.35], { amount: .45, anim: 'sway', phase: 0, rot: [0, -8, 0] }), T('tablet', 'stone', .95, [-1.75, -.6, -.5], { amount: .2, thick: .6, seed: .2, anim: 'sway', phase: 0, rot: [0, 18, 0] }), T('sunburst', 'stone', .75, [-1.75, .8, -.75], { amount: .2, thick: .7, anim: 'sway', phase: 0, rot: [0, 18, 0] }), T('tablet', 'stone', .95, [1.75, -.6, -.5], { amount: .7, seed: .8, anim: 'sway', phase: 0, rot: [0, -28, 0] }), T('sunburst', 'stone', .75, [1.75, .8, -.75], { amount: .7, thick: .4, anim: 'sway', phase: 0, rot: [0, -28, 0] })] },
   'Stone medallion': { style: 'rock', bg: ['solid', '#3db83a'], objs: [T('medallion', 'stone', 1.75, [0, 0, 0], { seed: .31, anim: 'sway', phase: 0 })] },
+  'Stone pill': { style: 'rock', bg: ['solid', '#e4572e'], objs: [T('pill', 'limestone', 1.8, [0, 0, 0], { seed: .42, rot: [-6, -24, 0], anim: 'spin' })] },
   'Stone crescent': { style: 'rock', bg: ['solid', '#5b48c8'], objs: [T('crescent', 'stone', 1.25, [0, .45, 0], { amount: .5, anim: 'sway', phase: 0 }), T('sunburst', 'stone', 1.0, [0, -1.3, -.3], { amount: .15, thick: .45, anim: 'sway', phase: 0 })] },
   'Chrome thorns': { style: 'thorns', objs: [T('thorns', 'chrome', 2.0, [-1.5, 1.2, 0], { seed: .21, amount: .7, anim: 'float' }), T('thorns', 'chrome', 1.9, [1.7, 1.0, -.3], { seed: .63, amount: .7, anim: 'float' }), T('thorns', 'chrome', 1.95, [-1.3, -1.6, .2], { seed: .37, amount: .7, anim: 'float' }), T('thorns', 'chrome', 1.8, [1.8, -1.6, 0], { seed: .88, amount: .7, anim: 'float' })] },
   'Chrome flames': { style: 'flames', objs: [T('flames', 'chrome', 2.5, [-.3, -.3, 0], { seed: .3, amount: .8, anim: 'sway' }), T('flames', 'chrome', 1.5, [1.7, 1.3, -.6], { seed: .71, amount: .6, rot: [0, 0, -25], anim: 'sway' })] },
@@ -874,7 +948,7 @@ const ovScene = new THREE.Scene(), ovCam = new THREE.OrthographicCamera(-1, 1, 1
 const lofiRT = new THREE.WebGLRenderTarget(300, 150, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, samples: 4 });
 const stipRT = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthTexture: new THREE.DepthTexture(512, 512) });
 const flatRT = new THREE.WebGLRenderTarget(512, 512, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-const LIT_HUE = new Set(['irid', 'lavender', 'pearl', 'prism', 'holo', 'glass', 'neon']), TEX_TONE = new Set(['stone', 'speckle']);
+const LIT_HUE = new Set(['irid', 'lavender', 'pearl', 'prism', 'holo', 'glass', 'neon']), TEX_TONE = new Set(['stone', 'speckle', 'limestone']);
 // flat pass material: rgb = the object's own colour; alpha packs how to shade it
 //   mode 0: own colour, tone from a key light   -> alpha .5 + tone * .49
 //   mode 1: keep the lit hue, tone from key light -> alpha tone * .32
@@ -1218,7 +1292,7 @@ $('styles').addEventListener('click', e => {
   const f = STYLES[S.style].fin; S.objects.forEach((o, i) => { if (o.finish === f) return; o.finish = f; o.fx = FIN[f].fx ?? .5; o.color = f === 'fur' ? FUR_COLS[i % FUR_COLS.length] : f === 'resin' ? RESIN_COLS[i % RESIN_COLS.length] : FIN[f].color; });
   rebuildAll(); commit();
 });
-const TPL_SW = { 'Screw drive': 'linear-gradient(90deg,#101114 50%,#d9dce1 50%)', 'Candy heart': 'conic-gradient(#ff2a8c,#25e05a,#1f6cff,#ff2a8c)', 'Glass scribble': '#3a3a3e', 'Iridescent spikes': 'linear-gradient(135deg,#ff4fd8,#3be6ff,#ffd84a)', 'Lavender squiggle': 'linear-gradient(135deg,#c9b9ff,#6a66d6)', 'Chrome spirals': 'linear-gradient(135deg,#dfe6ff,#4b5a8a)', 'Fluffy blob': 'linear-gradient(135deg,#ff6a1f,#ff6ad5,#7ee03a)', 'Prism band': 'conic-gradient(#ff2030,#ffe820,#30ff60,#20d0ff,#b030ff,#ff2030)', 'Holo nut': 'linear-gradient(135deg,#ff6b8a,#ffd27a,#7dffb0,#7ab8ff)', 'Frosted asterisk': 'linear-gradient(135deg,#ff5a3a,#ffd41a 50%,#9a4cff)', 'Stone tablet': 'linear-gradient(135deg,#c4c1ba 50%,#d9c83a 50%)', 'Stone medallion': 'linear-gradient(135deg,#c4c1ba 50%,#3db83a 50%)', 'Stone crescent': 'linear-gradient(135deg,#c4c1ba 50%,#5b48c8 50%)', 'Chrome thorns': 'linear-gradient(135deg,#e8eeff,#ff9ad8 40%,#3f6ed8 60%)', 'Chrome flames': 'linear-gradient(135deg,#9fd8ff,#c0581a 50%,#f2121c 60%)', 'Neon slime': 'linear-gradient(135deg,#e8e4f4,#3dff6e 40%,#10285e 60%)' };
+const TPL_SW = { 'Stone pill': 'radial-gradient(circle at 50% 50%,#d8d0bd 0 44%,#e4572e 45%)', 'Screw drive': 'linear-gradient(90deg,#101114 50%,#d9dce1 50%)', 'Candy heart': 'conic-gradient(#ff2a8c,#25e05a,#1f6cff,#ff2a8c)', 'Glass scribble': '#3a3a3e', 'Iridescent spikes': 'linear-gradient(135deg,#ff4fd8,#3be6ff,#ffd84a)', 'Lavender squiggle': 'linear-gradient(135deg,#c9b9ff,#6a66d6)', 'Chrome spirals': 'linear-gradient(135deg,#dfe6ff,#4b5a8a)', 'Fluffy blob': 'linear-gradient(135deg,#ff6a1f,#ff6ad5,#7ee03a)', 'Prism band': 'conic-gradient(#ff2030,#ffe820,#30ff60,#20d0ff,#b030ff,#ff2030)', 'Holo nut': 'linear-gradient(135deg,#ff6b8a,#ffd27a,#7dffb0,#7ab8ff)', 'Frosted asterisk': 'linear-gradient(135deg,#ff5a3a,#ffd41a 50%,#9a4cff)', 'Stone tablet': 'linear-gradient(135deg,#c4c1ba 50%,#d9c83a 50%)', 'Stone medallion': 'linear-gradient(135deg,#c4c1ba 50%,#3db83a 50%)', 'Stone crescent': 'linear-gradient(135deg,#c4c1ba 50%,#5b48c8 50%)', 'Chrome thorns': 'linear-gradient(135deg,#e8eeff,#ff9ad8 40%,#3f6ed8 60%)', 'Chrome flames': 'linear-gradient(135deg,#9fd8ff,#c0581a 50%,#f2121c 60%)', 'Neon slime': 'linear-gradient(135deg,#e8e4f4,#3dff6e 40%,#10285e 60%)' };
 $('tpls').innerHTML = Object.keys(TEMPLATES).map(n => `<button class="btn btn-sm" data-t="${esc(n)}"><i style="background:${TPL_SW[n]}"></i>${esc(n)}</button>`).join('');
 $('tpls').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { loadTemplate(b.dataset.t); status('Loaded the ' + b.dataset.t + ' template.'); } });
 /* ---- uploaded 3D models: GLB / GLTF / OBJ / STL / PLY / FBX, kept in this browser's IndexedDB ---- */
@@ -1413,7 +1487,7 @@ addEventListener('keydown', e => {
 });
 
 /* =================== prompt → objects =================== */
-const SYN = [[/\bnuts?\b|\bhex(agon)?(al)?\b|\bbolts?\b|\bwashers?\b/, 'nut'], [/\basterisks?\b|\bgears?\b|\bcogs?\b|\bsprockets?\b/, 'asterisk'], [/\bthorn|\bneurons?\b|\bbarbed|\bspiky webs?\b/, 'thorns'], [/\bflames?\b|\bfire\b|\bblaze|\binferno|\bflaming/, 'flames'], [/\bslime|\bmembranes?\b|\bwebs?\b|\bcells?\b|\bnetwork/, 'membrane'], [/\btablets?\b|\bsteles?\b|\bslabs?\b|\btotems?\b|\bmonoliths?\b/, 'tablet'], [/\bmedallions?\b|\bcoins?\b|\bseals?\b|\bdiscs?\b|\bdisks?\b|\bshields?\b/, 'medallion'], [/\bsun ?bursts?\b|\bsuns?\b|\bsunrays?\b/, 'sunburst'], [/\bcrescents?\b|\bmoons?\b/, 'crescent'], [/\brunes?\b|\bglyphs?\b|\bhieroglyph|\bcarvings?\b|\bpetroglyph/, 'runes'], [/\bwire ?(frame )?(sphere|ball|globe)s?\b|\blattice|\bglobes?\b/, 'lattice'], [/\bspik(y|es?)|\burchins?\b|\bstar ?bursts?\b|\bthorny/, 'spiky'], [/\bwavy rings?\b|\bwobbly rings?\b/, 'wavering'], [/\btwist(ed|y)? (bars?|box(es)?|cubes?|columns?|pillars?)|\bcolumns?\b|\bpillars?\b/, 'twistbar'],
+const SYN = [[/\bnuts?\b|\bhex(agon)?(al)?\b|\bbolts?\b|\bwashers?\b/, 'nut'], [/\basterisks?\b|\bgears?\b|\bcogs?\b|\bsprockets?\b/, 'asterisk'], [/\bthorn|\bneurons?\b|\bbarbed|\bspiky webs?\b/, 'thorns'], [/\bflames?\b|\bfire\b|\bblaze|\binferno|\bflaming/, 'flames'], [/\bslime|\bmembranes?\b|\bwebs?\b|\bcells?\b|\bnetwork/, 'membrane'], [/\bpills?\b|\bstamped\b|\blozenges?\b/, 'pill'], [/\btablets?\b|\bsteles?\b|\bslabs?\b|\btotems?\b|\bmonoliths?\b/, 'tablet'], [/\bmedallions?\b|\bcoins?\b|\bseals?\b|\bdiscs?\b|\bdisks?\b|\bshields?\b/, 'medallion'], [/\bsun ?bursts?\b|\bsuns?\b|\bsunrays?\b/, 'sunburst'], [/\bcrescents?\b|\bmoons?\b/, 'crescent'], [/\brunes?\b|\bglyphs?\b|\bhieroglyph|\bcarvings?\b|\bpetroglyph/, 'runes'], [/\bwire ?(frame )?(sphere|ball|globe)s?\b|\blattice|\bglobes?\b/, 'lattice'], [/\bspik(y|es?)|\burchins?\b|\bstar ?bursts?\b|\bthorny/, 'spiky'], [/\bwavy rings?\b|\bwobbly rings?\b/, 'wavering'], [/\btwist(ed|y)? (bars?|box(es)?|cubes?|columns?|pillars?)|\bcolumns?\b|\bpillars?\b/, 'twistbar'],
   [/\bribbed|\bstriped|\bstripes?\b|\bgrooved/, 'ribbed'], [/\bblobs?\b|\bgoo|\bmelt|\bliquid blob|\bamoeba/, 'blob'], [/\bcubes?\b|\bbox(es)?\b|\bdice\b|\bblocks?\b/, 'cube'], [/\bdonuts?\b|\bdoughnuts?\b|\btor(us|i)\b|\bbagels?\b|\btyres?\b|\btires?\b/, 'donut'],
   [/\bknots?\b|\btangles?\b|\bpretzels?\b/, 'knot'], [/\bcoils?\b|\bsprings?\b|\bhelix|\bhelices|\bslinky/, 'coil'], [/\bsquiggl|\bwav(y|es?)\b|\bzig ?zags?\b|\bworms?\b|\bnoodles?\b|\bsnakes?\b|\bwiggl/, 'squiggle'], [/\bspirals?\b|\bswirls?\b|\bswirly\b/, 'spiral'],
   [/\bscribbl|\bdoodles?\b|\bwires?\b|\bloops? of\b|\bcurly lines?\b/, 'scribble'], [/\barcs?\b|\bmacaroni|\bhorseshoes?\b|\bu[- ]shapes?\b|\belbows?\b/, 'arc'], [/\bcones?\b|\bpyramids?\b|\bspikes?\b/, 'cone'], [/\bpipes?\b|\btubes?\b|\bcylinders?\b/, 'pipe'],
@@ -1421,8 +1495,8 @@ const SYN = [[/\bnuts?\b|\bhex(agon)?(al)?\b|\bbolts?\b|\bwashers?\b/, 'nut'], [
   [/\bbubbles?\b|\bclusters?\b|\bgrapes?\b|\bfoam balls?\b/, 'bubbles'], [/\bdumbbells?\b|\bbones?\b|\bweights?\b/, 'dumbbell'], [/\bvases?\b|\bbottles?\b|\bjars?\b|\bpots?\b/, 'vase'], [/\bbowls?\b|\bdomes?\b|\bhemispheres?\b|\bhalf[- ]spheres?\b|\bcups?\b/, 'bowl'],
   [/\bpretzels?\b|\bblobs?\b/, 'pretzel'], [/\bscrews?\b|\bbolts?\b/, 'screw'], [/\bsafety ?pins?\b|\bpins?\b|\bbrooch/, 'safetypin'], [/\bcages?\b|\bframes?\b|\bwireframes?\b|\bpolyhedr/, 'cage'], [/\binfinity|\bfigure[- ]?(8|eight)s?\b|\blemniscate/, 'infinity'], [/\bflowers?\b|\bblooms?\b|\bpetals?\b|\bdaisy|\bdaisies/, 'flower'], [/\bbars?\b|\bstairs?\b|\bsteps?\b|\bcharts?\b/, 'bars'],
   [/\bdrops?\b|\bteardrops?\b|\bdroplets?\b|\braindrops?\b/, 'drop'], [/\bjacks?\b|\b3d cross|\batoms?\b|\bmolecules?\b/, 'jack'], [/\brings?\b|\bhoops?\b|\bhalos?\b|\bloops?\b/, 'ring'], [/\bspheres?\b|\bballs?\b|\borbs?\b|\bmarbles?\b|\bbeads?\b|\bplanets?\b|\bcircles?\b/, 'sphere']];
-const FSYN = [[/\bprism|\bacrylic|\bperspex|\blucite/, 'prism'], [/\bholo(graphic)? glass|\bfrosted glass|\bholo frost/, 'holo'], [/\bresin|\bfrosted|\bgumm(y|ies)|\bjelly|\bsoft plastic|\bmatte glass|\bsilicone/, 'resin'], [/\bliquid (chrome|metal|mirror)|\bmirror\b|\bchrome\b|\bmercury|\bpolished/, 'chrome'], [/\bneon|\bslimy?\b|\bglowing\b/, 'neon'], [/\brock(y)?\b|\bcarved|\bconcrete|\bancient|\blimestone|\bweathered|\bstone\b|\bgranite|\bmarble\b(?! ball)/, 'stone'], [/\bglass|\bcrystal(line)?\b|\bclear\b|\btransparent|\bdispers|\bprism/, 'glass'], [/\biridescent|\bholo(graphic)?|\brainbow|\boil ?slick|\bopal|\bpetrol/, 'irid'], [/\blavender|\bpastel|\bmeta\b|\blilac|\blavendar/, 'lavender'], [/\bpearl|\bgradient|\baurora|\bnacre/, 'pearl'], [/\bgold(en)?\b|\bbrass|\bbronze/, 'gold'],
-  [/\bspeckl|\bterrazzo|\bfoam\b|\bsponge|\bmarbled\b/, 'speckle'], [/\bfluff|\bfur\b|\bfurry|\bfuzz|\bhairy|\bplush|\bvelvet|\bcuddly|\bpom ?poms?\b/, 'fur'], [/\bsteel|\bstainless|\bpolished metal/, 'steel'], [/\bmetal(lic)?\b|\bsilver|\bsatin|\bbrushed|\balumin/, 'satin']];
+const FSYN = [[/\bprism|\bacrylic|\bperspex|\blucite/, 'prism'], [/\bholo(graphic)? glass|\bfrosted glass|\bholo frost/, 'holo'], [/\bresin|\bfrosted|\bgumm(y|ies)|\bjelly|\bsoft plastic|\bmatte glass|\bsilicone/, 'resin'], [/\bliquid (chrome|metal|mirror)|\bmirror\b|\bchrome\b|\bmercury|\bpolished/, 'chrome'], [/\bneon|\bslimy?\b|\bglowing\b/, 'neon'], [/\brock(y)?\b|\bcarved|\bconcrete|\bancient|\bweathered|\bstone\b|\bgranite|\bmarble\b(?! ball)/, 'stone'], [/\bglass|\bcrystal(line)?\b|\bclear\b|\btransparent|\bdispers|\bprism/, 'glass'], [/\biridescent|\bholo(graphic)?|\brainbow|\boil ?slick|\bopal|\bpetrol/, 'irid'], [/\blavender|\bpastel|\bmeta\b|\blilac|\blavendar/, 'lavender'], [/\bpearl|\bgradient|\baurora|\bnacre/, 'pearl'], [/\bgold(en)?\b|\bbrass|\bbronze/, 'gold'],
+  [/\blimestone|\bsandstone|\bchalk|\btravertine/, 'limestone'], [/\bspeckl|\bterrazzo|\bfoam\b|\bsponge|\bmarbled\b/, 'speckle'], [/\bfluff|\bfur\b|\bfurry|\bfuzz|\bhairy|\bplush|\bvelvet|\bcuddly|\bpom ?poms?\b/, 'fur'], [/\bsteel|\bstainless|\bpolished metal/, 'steel'], [/\bmetal(lic)?\b|\bsilver|\bsatin|\bbrushed|\balumin/, 'satin']];
 const CSYN = { red: '#ff3b30', orange: '#ff7a1a', yellow: '#ffd21a', lime: '#b4ff3a', green: '#2fd05a', mint: '#8ff0c8', teal: '#22b8b0', cyan: '#28d8ff', turquoise: '#33d6c4', blue: '#2f5bff', navy: '#1b2a8a', purple: '#8a3bff', violet: '#7a3bff', lilac: '#c4a6ff', pink: '#ff6ad5', magenta: '#ff2bb8', hotpink: '#ff3da5', peach: '#ffb48a', coral: '#ff6f61', white: '#ffffff', black: '#202024', grey: '#9a9aa2', gray: '#9a9aa2', brown: '#8a5a3a', silver: '#d6d8de', gold: '#f0c060', beige: '#e9d7b8', cream: '#f4ead2' };
 const NUMS = { one: 1, a: 1, an: 1, single: 1, two: 2, pair: 2, couple: 2, three: 3, few: 3, four: 4, five: 5, several: 4, six: 6, some: 3, seven: 7, eight: 8, nine: 9, ten: 10, many: 6, lots: 6, bunch: 5, dozen: 12 };
 function parsePrompt(text) {
