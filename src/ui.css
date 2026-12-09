@@ -136,3 +136,13 @@ input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-we
   .hexin{font-size:16px;width:104px}
 }
 @media(prefers-reduced-motion:reduce){.stage,aside#panel{transition:none}}
+
+/* Setting tips (tip.js): one bubble for the whole page, placed above the hovered name. */
+.tipbox{position:fixed;left:0;top:0;z-index:1000;max-width:260px;padding:7px 10px;border-radius:var(--radius-field);
+  background:var(--color-neutral);color:var(--color-neutral-content);border:1px solid color-mix(in oklab,var(--color-base-content) 14%,transparent);
+  box-shadow:0 6px 20px rgb(0 0 0/.45);font-size:12px;line-height:1.4;font-weight:400;letter-spacing:0;text-transform:none;
+  pointer-events:none;opacity:0;visibility:hidden;transition:opacity .12s,visibility .12s}
+.tipbox.on{opacity:1;visibility:visible}
+:is(label,.line>span,.chk)[data-tip]{cursor:help;text-decoration:underline dotted color-mix(in oklab,currentColor 35%,transparent);text-decoration-thickness:1px;text-underline-offset:3px}
+[data-tip]:disabled{pointer-events:none}
+@media(prefers-reduced-motion:reduce){.tipbox{transition:none}}
