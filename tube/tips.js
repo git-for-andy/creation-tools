@@ -41,6 +41,12 @@ window.TIPS = {
   'label[for="r-logo-x"]': 'Moves the logo left or right. You can also drag it on the screen.',
   'label[for="r-logo-y"]': 'Moves the logo up or down. You can also drag it on the screen.',
   'label[for="r-logo-rot"]': 'Turns the logo.',
+  '.line:has([data-k="logo.anim"]) > span': 'Still keeps the logo in place. Sweep plays a looping intro: colour bands race in, the logo flies in on them and settles, then the bands wipe across it and leave.',
+  '.line:has([data-k="logo.bands"]) > span': 'The colours of the bands: the classic red, orange and blue, a five-colour rainbow, or the logo\'s own fill colour.',
+  'label[for="r-logo-loop"]': 'How long one whole sweep takes before it starts again. Record a video with Length set to One sweep for a clean loop.',
+  'label[for="r-logo-bandH"]': 'How tall the stack of bands is, compared with the logo.',
+  'label[for="r-logo-trail"]': 'Fading copies left behind by anything moving, so fast edges smear in steps.',
+  'label[for="r-logo-boost"]': 'Makes the Flare bloom grow while things are moving, so the logo blazes as it flies in and calms as it settles. Needs Flare turned up.',
 
   // Mixer
   '.line:has([data-k="mix.fb"]) > span': 'Loops the picture back into itself, like a camera pointed at its own monitor. Each mode blends the echoes differently.',

@@ -60,7 +60,7 @@ const DEF = () => ({
   scr: { ...lookSet('crt'), interlace: false, cellFlick: 0, cellVar: 0 },
   beam: { rx: .6, ry: 0, bx: -.6, by: 0, edge: .3 },
   glow: { glow: .35, hal: .25, radius: .5, persist: .25 },
-  logo: { show: false, paint: 'solid', color: '#ff4fd8', bg: 'picture', size: .55, x: .5, y: .5, rot: 0 },
+  logo: { show: false, paint: 'solid', color: '#ffffff', bg: 'picture', size: .55, x: .5, y: .5, rot: 0, anim: 'still', loop: 9.2, bands: 'classic', bandH: 1, trail: .5, boost: .6 },
   flare: { amt: 0, h: .7, w: .12, fall: .55, core: .35, sat: 1.25, haze: .25, flick: .15 },
 });
 // presets set the effect chain and keep your source, title and canvas shape
@@ -78,7 +78,7 @@ const PRESETS = [
   { id: 'phosphor', name: 'Phosphor', set: { crush: { amt: 1, pal: 'green', bands: 16 }, scr: { mask: 'none', scan: .75 }, glow: { glow: .6, hal: .2, persist: .55 } } },
   { id: 'film', name: 'Film', set: { noise: { snow: .02, wobble: .05, head: 0, drop: 0 }, scr: lookSet('film'), glow: { glow: .3, hal: .5 } } },
   { id: 'plasma', name: 'Plasma', set: { sig: { lines: 480 }, noise: { snow: .02, head: 0, drop: 0 }, scr: lookSet('plasma') } },
-  { id: 'flare', name: 'Neon flare', set: { sig: { luma: .7, chroma: .45, cdelay: .5, sat: 1.15, trap: .8 }, noise: { snow: .03, wobble: .06, head: 0, drop: .03 }, scr: { ...lookSet('crt'), look: 'custom', mask: 'slot', maskAmt: .7, pitch: 300, scan: .65, sharp: .55, curve: .15, vign: .3, black: .015, flicker: .05, grain: .04, cellFlick: .35, cellVar: .25 }, beam: { rx: .4, bx: -.4, edge: .2 }, glow: { glow: .25, hal: .15, radius: .4, persist: .3 }, flare: { amt: .85, h: .72, w: .12, fall: .6, core: .4, sat: 1.35, haze: .3, flick: .2 } } },
+  { id: 'flare', name: 'Neon flare', set: { sig: { luma: .7, chroma: .45, cdelay: .5, sat: 1.15, trap: .8 }, noise: { snow: .03, wobble: .06, head: 0, drop: .03 }, scr: { ...lookSet('crt'), look: 'custom', mask: 'slot', maskAmt: .7, pitch: 300, scan: .65, sharp: .55, curve: .15, vign: .3, black: .015, flicker: .05, grain: .04, cellFlick: .35, cellVar: .25 }, beam: { rx: .4, bx: -.4, edge: .2 }, glow: { glow: .25, hal: .15, radius: .4, persist: .3 }, flare: { amt: .8, h: .62, w: .5, fall: .6, core: .4, sat: 1.35, haze: .3, flick: .2 } } },
   { id: 'ledflare', name: 'LED flare', set: { sig: { luma: .7, chroma: .45, cdelay: .5, sat: 1.15, trap: .8, lines: 480 }, noise: { snow: .03, wobble: .06, head: 0, drop: .03 }, scr: { ...lookSet('crt'), look: 'custom', mask: 'led', maskAmt: .95, pitch: 165, scan: .3, sharp: .55, curve: .15, vign: .3, black: .015, flicker: .05, grain: .04, cellFlick: .45, cellVar: .3 }, beam: { rx: .4, bx: -.4, edge: .2 }, glow: { glow: .55, hal: .2, radius: .4, persist: .3 }, flare: { amt: 1, h: .72, w: .12, fall: .6, core: .7, sat: 1.35, haze: .3, flick: .2 } } },
   { id: 'led', name: 'LED wall', set: { noise: { snow: .02, head: 0, drop: 0 }, scr: lookSet('led'), glow: { glow: .6, hal: .2 } } },
 ];
@@ -151,7 +151,7 @@ async function loadLogo(text, name, quiet) {
   } catch (e) { if (!quiet) status('Could not open that SVG. Try saving it again as a plain SVG file.'); }
 }
 // draws the logo, filled with one colour if asked, at its real pixel size so edges stay clean
-function drawLogo(c, W, H, pxScale) {
+function drawLogo(c, W, H, pxScale, cx) {
   const L = S.logo; if (!L.show || !LOGO) return;
   const k = L.size * Math.min(W / LOGO.w, H / LOGO.h), w = LOGO.w * k, h = LOGO.h * k;
   const pw = Math.max(1, Math.round(w * pxScale)), ph = Math.max(1, Math.round(h * pxScale));
@@ -166,8 +166,53 @@ function drawLogo(c, W, H, pxScale) {
     }
     src = logoCache.c;
   }
-  c.save(); c.translate(L.x * W, L.y * H); c.rotate(L.rot * Math.PI / 180); c.imageSmoothingQuality = 'high';
+  c.save(); c.translate(cx ?? L.x * W, L.y * H); c.rotate(L.rot * Math.PI / 180); c.imageSmoothingQuality = 'high';
   c.drawImage(src, -w / 2, -h / 2, w, h); c.restore();
+}
+/* the sweep: colour bands race in, the logo flies in on them and settles, then the bands wipe across it and leave.
+   Timed from a 9.2 s reference and stretched to the loop length; positions are fractions of the screen width. */
+const BANDS = { classic: ['#d32b1a', '#d9942a', '#2d5bf3'], rainbow: ['#e0261b', '#f08a1c', '#f4d22a', '#3fb54a', '#2d5bf3'], logo: null };
+let sweepBoost = 1;
+function sweepAt(tau, lw) {
+  const L = S.logo, restL = L.x - lw / 2, restR = restL + lw, gap = .013, margin = .05, ex = Math.exp, segs = [];
+  let logoL = -2, clipL = -2;
+  if (tau < 1.2) { const head = 1.06 * (1 - ex(-Math.max(0, tau - .15) / .12)); if (tau > .15) segs.push([-1, head]); }
+  else if (tau < 6.1) {
+    const r = restR * (1 - ex(-(tau - 1.2) / .57)); logoL = r - lw;
+    const lead = r + .003 + .22 * Math.max(0, tau - 1.45); if (lead < 1.02) segs.push([lead, 2]);
+    const tl = margin + .15 * ex(-Math.max(0, tau - 1.45) / .35), tr = logoL - gap; if (tr > tl) segs.push([tl, tr]);
+  } else {
+    const d = tau - 6.1, right = restL - gap + .024 * (ex(1.8 * d) - 1), left = margin + .012 * (ex(1.5 * Math.max(0, tau - 6)) - 1);
+    logoL = restL; clipL = right + gap;
+    const rr = right >= restR ? 2 : right; if (rr > left && left < 1.02) segs.push([left, rr]);
+  }
+  return { logoL, clipL, segs };
+}
+function drawSweepFrame(c, W, H, tau, pxScale, alpha) {
+  const L = S.logo, k = L.size * Math.min(W / LOGO.w, H / LOGO.h), w = LOGO.w * k, h = LOGO.h * k, lw = w / W;
+  const st = sweepAt(tau, lw), cy = L.y * H, cols = BANDS[L.bands] || [L.color], n = cols.length;
+  const bh = h * L.bandH, unit = bh / (n * 48 + (n - 1) * 14), y0 = cy - bh / 2;
+  c.globalAlpha = alpha;
+  for (const [a, b] of st.segs) cols.forEach((col, i) => { c.fillStyle = col; c.fillRect(a * W, y0 + i * 62 * unit, (b - a) * W, 48 * unit); });
+  if (st.logoL > -1.5 && st.logoL * W + w > 0) {
+    c.save();
+    if (st.clipL > -1.5) { c.beginPath(); c.rect(st.clipL * W, 0, W * 3, H); c.clip(); }
+    drawLogo(c, W, H, pxScale, (st.logoL + lw / 2) * W);
+    c.restore();
+  }
+  c.globalAlpha = 1;
+}
+function drawSweep(c, W, H, t, pxScale) {
+  const L = S.logo, tau = ((t % L.loop) + L.loop) % L.loop * 9.2 / L.loop;
+  // echoes: the frame a moment ago, fainter, so moving edges leave a stepped trail
+  const ne = Math.round(L.trail * 5);
+  for (let i = ne; i >= 1; i--) drawSweepFrame(c, W, H, Math.max(0, tau - i * .045), pxScale, .55 * Math.pow(.62, i - 1) * (.4 + L.trail * .6));
+  drawSweepFrame(c, W, H, tau, pxScale, 1);
+  // how fast things move now: the flare grows with it
+  const k = L.size * Math.min(W / LOGO.w, H / LOGO.h), lw = LOGO.w * k / W, a = sweepAt(tau, lw), b = sweepAt(Math.max(0, tau - .05), lw);
+  const ends = s => s.segs.flat().filter(v => v > -.5 && v < 1.5).concat(s.logoL > -1.5 ? [s.logoL] : [], s.clipL > -1.5 ? [s.clipL] : []);
+  const ea = ends(a), eb = ends(b); let v = 0; for (let i = 0; i < Math.min(ea.length, eb.length); i++) v = Math.max(v, Math.abs(ea[i] - eb[i]) / .05);
+  sweepBoost = 1 + L.boost * Math.min(2, v / .8);
 }
 const media = () => VID || IMG;
 const mediaSize = () => VID ? [VID.videoWidth || 4, VID.videoHeight || 3] : IMG ? [IMG.width, IMG.height] : [4, 3];
@@ -243,7 +288,9 @@ function drawSource(t) {
   const H = 1000, W = Math.round(H * fmtRatio());
   srcX.setTransform(sw / W, 0, 0, sh / H, 0, 0);
   if (S.logo.show && LOGO && S.logo.bg === 'black') { srcX.fillStyle = '#000'; srcX.fillRect(0, 0, W, H); } else drawPicture(srcX, W, H);
-  drawLogo(srcX, W, H, Math.max(sw / W, sh / H)); drawTitle(srcX, W, H, t); srcX.setTransform(1, 0, 0, 1, 0, 0);
+  sweepBoost = 1;
+  if (S.logo.show && LOGO && S.logo.anim === 'sweep') drawSweep(srcX, W, H, t, Math.max(sw / W, sh / H)); else drawLogo(srcX, W, H, Math.max(sw / W, sh / H));
+  drawTitle(srcX, W, H, t); srcX.setTransform(1, 0, 0, 1, 0, 0);
 }
 
 /* =================== shaders =================== */
@@ -510,7 +557,7 @@ const hex3 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 let frameNo = 0, sigT = 0, srcDirty = true, holdN = 0;
 const fps = () => S.sig.std === 'ntsc' ? 30 : 25;
 function updateSource(force) {
-  const moving = !!VID || (S.txt.show && S.txt.scroll !== 'none');
+  const moving = !!VID || (S.txt.show && S.txt.scroll !== 'none') || (S.logo.show && !!LOGO && S.logo.anim === 'sweep');
   if (!force && !srcDirty && !moving) return;
   if (!force && S.mix.still && !srcDirty) return;
   const hold = Math.round(S.mix.strobe * 10); holdN++;
@@ -573,7 +620,7 @@ function screenUniforms(W, H) {
   const wv = C.film ? [(Math.sin(sigT * 7.3) + Math.sin(sigT * 3.1)) * .0009, (Math.sin(sigT * 5.7) + Math.cos(sigT * 2.3)) * .0012] : [0, 0];
   U('uWeave', ...wv); U('uCR', Bm.rx, Bm.ry); U('uCB', Bm.bx, Bm.by); U('uEdge', Bm.edge);
   const F = S.flare; bindTex(2, R.fl[1].tex, 'uF1'); bindTex(3, R.fl[3].tex, 'uF2'); bindTex(4, R.fl[5].tex, 'uF3');
-  U('uFlare', F.amt); U('uFlFall', F.fall); U('uFlCore', F.core); U('uFlHaze', F.haze); U('uFlFlick', F.flick); U('uCellFlick', C.cellFlick || 0); U('uCellVar', C.cellVar || 0);
+  U('uFlare', F.amt * sweepBoost); U('uFlFall', F.fall); U('uFlCore', F.core); U('uFlHaze', F.haze); U('uFlFlick', F.flick); U('uCellFlick', C.cellFlick || 0); U('uCellVar', C.cellVar || 0);
 }
 
 /* =================== preview loop =================== */
@@ -621,8 +668,8 @@ function fillSizes() {
   const keep = $('size').value; $('size').innerHTML = exportSizes().map(s => `<option value="${s.w}x${s.h}">${s.label}</option>`).join(''); if ([...$('size').options].some(o => o.value === keep)) $('size').value = keep; else $('size').selectedIndex = 2;
   const vk = $('vsize').value, vs = [720, 1080, 2160].map(sh => { const r = fmtRatio(); let w, h; if (r >= 1) { h = sh; w = Math.round(sh * r / 2) * 2; } else { w = sh; h = Math.round(sh / r / 2) * 2; } return { w, h, label: `${sh === 2160 ? '4K' : sh + 'p'} · ${w} × ${h}` }; });
   $('vsize').innerHTML = vs.map(s => `<option value="${s.w}x${s.h}">${s.label}</option>`).join(''); if ([...$('vsize').options].some(o => o.value === vk)) $('vsize').value = vk; else $('vsize').selectedIndex = 1;
-  const lk = $('vlen').value, opts = (VID ? [['clip', `Whole clip (${VID.duration.toFixed(1)} s)`]] : []).concat([['5', '5 s'], ['10', '10 s'], ['15', '15 s'], ['30', '30 s']]);
-  $('vlen').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join(''); if (opts.some(o => o[0] === lk)) $('vlen').value = lk; else $('vlen').value = VID ? 'clip' : '10';
+  const sw = S.logo.show && S.logo.anim === 'sweep', lk = $('vlen').value, opts = (VID ? [['clip', `Whole clip (${VID.duration.toFixed(1)} s)`]] : []).concat(sw ? [['sweep', `One sweep (${S.logo.loop.toFixed(1)} s)`]] : [], [['5', '5 s'], ['10', '10 s'], ['15', '15 s'], ['30', '30 s']]);
+  $('vlen').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join(''); if (opts.some(o => o[0] === lk) && !(sw && lk !== 'sweep' && fillSizes.sw !== sw)) $('vlen').value = lk; else $('vlen').value = VID ? 'clip' : sw ? 'sweep' : '10'; fillSizes.sw = sw;
   $('sndRow').hidden = !VID;
 }
 function busy(b, on, label) { if (on) { b.dataset.label ??= b.textContent; b.textContent = label; b.classList.add('busy'); b.disabled = true; } else { b.textContent = b.dataset.label; b.classList.remove('busy'); b.disabled = false; b.style.removeProperty('--p'); } }
@@ -661,7 +708,8 @@ $('vid').onclick = async () => {
   if (recording || !gl || exporting) return;
   if (!window.MediaRecorder || !cv.captureStream) { status('Video recording is not supported in this browser.'); return; }
   const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'], mime = types.find(x => MediaRecorder.isTypeSupported(x)) || '';
-  const ext = mime.includes('mp4') ? 'mp4' : 'webm', v = $('vlen').value, dur = v === 'clip' && VID ? VID.duration : +v;
+  const ext = mime.includes('mp4') ? 'mp4' : 'webm', v = $('vlen').value, dur = v === 'clip' && VID ? VID.duration : v === 'sweep' ? S.logo.loop : +v;
+  if (v === 'sweep') { sigT = 0; frameNo = 0; srcDirty = true; }
   const [W, H] = $('vsize').value.split('x').map(Number);
   if (VID) { VID.loop = v !== 'clip'; VID.currentTime = 0; await new Promise(r => { VID.onseeked = r; setTimeout(r, 1500); }); VID.play().catch(() => { }); }
   const stream = cv.captureStream(30);
@@ -719,6 +767,7 @@ const ROWS = {
   noiseRows: [['noise.snow', 'Snow', 0, 1, .01, pct], ['noise.wobble', 'Sync wobble', 0, 1, .01, pct], ['noise.track', 'Tracking', 0, 1, .01, pct], ['noise.head', 'Head switching', 0, 1, .01, pct], ['noise.roll', 'Vertical roll', 0, 1, .01, pct], ['noise.drop', 'Dropouts', 0, 1, .01, pct], ['noise.herr', 'Interference', 0, 1, .01, pct]],
   scrRows: [['scr.maskAmt', 'Mask strength', 0, 1, .01, pct], ['scr.pitch', 'Mask pitch', 60, 900, 1, fmtN(0, ' across')], ['scr.scan', 'Scanlines', 0, 1, .01, pct], ['scr.sharp', 'Sharpness', 0, 1, .01, pct], ['scr.curve', 'Curvature', 0, 1, .01, pct], ['scr.vign', 'Vignette', 0, 1, .01, pct], ['scr.black', 'Black level', 0, .3, .005, pct], ['scr.flicker', 'Flicker', 0, 1, .01, pct], ['scr.grain', 'Grain', 0, 1, .01, pct]],
   beamRows: [['beam.rx', 'Red across', -4, 4, .05, sgn], ['beam.ry', 'Red down', -2, 2, .05, sgn], ['beam.bx', 'Blue across', -4, 4, .05, sgn], ['beam.by', 'Blue down', -2, 2, .05, sgn], ['beam.edge', 'Edge spread', 0, 1, .01, pct]],
+  sweepRows: [['logo.loop', 'Loop length', 4, 20, .1, fmtN(1, ' s')], ['logo.bandH', 'Band height', .3, 1.6, .01, pct], ['logo.trail', 'Trail', 0, 1, .01, pct], ['logo.boost', 'Motion glow', 0, 1.5, .01, pct]],
   logoRows: [['logo.size', 'Size', .05, 1.2, .005, pct], ['logo.x', 'Across', 0, 1, .002, pct], ['logo.y', 'Down', 0, 1, .002, pct], ['logo.rot', 'Rotate', -180, 180, 1, fmtN(0, '°')]],
   flareRows: [['flare.amt', 'Amount', 0, 1, .01, pct], ['flare.h', 'Height', 0, 1, .01, pct], ['flare.w', 'Width', 0, 1, .01, pct], ['flare.fall', 'Falloff', 0, 1, .01, pct], ['flare.core', 'Core', 0, 1, .01, pct], ['flare.sat', 'Saturation', 0, 2, .01, pct], ['flare.haze', 'Haze', 0, 1, .01, pct], ['flare.flick', 'Flicker', 0, 1, .01, pct]],
   cellRows: [['scr.cellFlick', 'Cell flicker', 0, 1, .01, pct], ['scr.cellVar', 'Cell variation', 0, 1, .01, pct]],
@@ -748,7 +797,7 @@ function syncUI() {
   $('tcol').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tc === S.txt.color)); $('tcolPick').value = S.txt.color;
   $('txt').value = S.txt.text;
   $('lcol').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.lc === S.logo.color)); $('lcolPick').value = S.logo.color;
-  $('logoName').textContent = LOGO && S.logo.show ? LOGO.name : ''; $('lcolLine').hidden = S.logo.paint !== 'solid';
+  $('logoName').textContent = LOGO && S.logo.show ? LOGO.name : ''; $('lcolLine').hidden = S.logo.paint !== 'solid'; $('sweepBox').hidden = S.logo.anim !== 'sweep';
   const pn = (PRESET[S.preset] || { name: 'Custom' }).name; $('preName').textContent = pn; $('preSmall').textContent = pn;
   $('srcName').textContent = media() ? srcName : (SAMPLES.find(s => s.id === S.src.sample) || SAMPLES[0]).name;
   $('rorName').textContent = S.ror.mode === 'off' ? '' : S.ror.mode === 'replace' ? 'Generator' : S.ror.mode === 'blend' ? 'Screened in' : 'Mask';
@@ -776,7 +825,8 @@ $('txt').addEventListener('blur', commit);
 panel.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const sg = b.closest('.seg[data-k]');
-  if (sg) { const k = sg.dataset.k, v = k === 'sig.lines' ? +b.dataset.v : b.dataset.v; setP(k, v); if (k === 'scr.mask') S.scr.look = 'custom'; syncUI(); commit(); return; }
+  if (sg) { const k = sg.dataset.k, v = k === 'sig.lines' ? +b.dataset.v : b.dataset.v; setP(k, v);
+    if (k === 'logo.anim' && v === 'sweep') { S.logo.bg = 'black'; if (S.logo.x < .6) S.logo.x = .64; S.logo.size = Math.min(S.logo.size, .4); S.logo.rot = 0; S.txt.show = false; if (!LOGO) loadLogo(SAMPLE_LOGO, 'Sample bolt', true); S.logo.show = true; sigT = 0; } if (k === 'scr.mask') S.scr.look = 'custom'; syncUI(); commit(); return; }
   if (b.dataset.preset) { applyPreset(b.dataset.preset); return; }
   if (b.dataset.look) { Object.assign(S.scr, lookSet(b.dataset.look)); syncUI(); commit(); status(LOOKS[b.dataset.look].name + ' screen.'); return; }
   if (b.dataset.smp) { IMG = null; if (VID) { VID.pause(); URL.revokeObjectURL(VID.src); VID = null; } S.src.sample = b.dataset.smp; syncUI(); commit(); return; }

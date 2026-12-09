@@ -71,6 +71,12 @@
     <div class="line" id="lcolLine"><span>Fill</span><div class="sw" id="lcol"></div><input type="color" id="lcolPick" aria-label="Custom logo colour"></div>
     <div class="line"><span>Behind</span><div class="seg" data-k="logo.bg"><button class="btn btn-sm" data-v="picture">Picture</button><button class="btn btn-sm" data-v="black">Black</button></div></div>
     <div id="logoRows"></div>
+    <div class="line"><span>Animation</span><div class="seg" data-k="logo.anim"><button class="btn btn-sm" data-v="still">Still</button><button class="btn btn-sm" data-v="sweep">Sweep</button></div></div>
+    <div id="sweepBox" hidden>
+      <div class="line"><span>Bands</span><div class="seg" data-k="logo.bands"><button class="btn btn-sm" data-v="classic">Classic</button><button class="btn btn-sm" data-v="rainbow">Rainbow</button><button class="btn btn-sm" data-v="logo">Logo colour</button></div></div>
+      <div id="sweepRows"></div>
+      <p class="note">Colour bands race in, the logo flies in on them and settles, then the bands wipe across it and leave. Pairs well with the Neon flare preset.</p>
+    </div>
     <p class="note">Drop an SVG anywhere to use it as the logo. It runs through the whole chain, so it is as sharp as the signal's line count.</p>
   </div></details>
 
@@ -135,8 +141,8 @@
   </div></details>
 </aside>
 <script src="hex.js?v=1"></script>
-<script src="app.js?v=4"></script>
-<script src="tips.js?v=2"></script>
+<script src="app.js?v=5"></script>
+<script src="tips.js?v=3"></script>
 <script src="tip.js?v=1"></script>
 </body>
 </html>
