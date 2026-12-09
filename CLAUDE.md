@@ -5,7 +5,7 @@ Six static browser tools (Forme, Dazzle, Mirror, Press, Glass, Tube) and a landi
 ## UI rules
 
 - The UI uses the daisyUI dark theme only (`data-theme="dark"` on `<html>`, `themes: dark --default` in `src/ui.css`).
-- Each tool has its own colour, taken from the dark theme's brighter colours and used as its `primary`. `data-app` on `<html>` picks it (rules in `src/ui.css`): Forme `secondary` (pink), Dazzle `warning` (amber), Mirror `success` (green), Press `error` (coral red), Glass `info` (sky blue), Tube `accent` (teal). Its favicons (`favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`) are that colour with the tool's letter in Allo Bold, in the colour's `-content` colour.
+- Each tool has its own colour, taken from the dark theme's brighter colours and used as its `primary`. `data-app` on `<html>` picks it (rules in `src/ui.css`): Forme `primary` (purple, the theme's own), Dazzle `warning` (amber), Mirror `success` (green), Press `error` (coral red), Glass `info` (sky blue), Tube `secondary` (pink). Its favicons (`favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`) are that colour with the tool's letter in Allo Bold, in the colour's `-content` colour.
 - The UI font is Allo (variable "Friendly" cut, SIL Open Font License), with tabular figures. `src/allo.woff2` and `src/Allo-OFL.txt` are copied into every app by the build. Fonts the tools offer for the picture itself are content and are not changed.
 - Use daisyUI classes and semantic colours (`base-100`, `base-200`, `base-content`, `primary`) instead of hand-written colours.
 - Change styling only. Don't change routes, data handling or behaviour.

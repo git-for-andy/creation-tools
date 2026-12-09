@@ -10,12 +10,12 @@
 @font-face{font-family:"Allo";src:url("allo.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 
 /* each tool's own colour: one of the brighter colours from daisyUI's dark theme stands in as its primary */
-[data-app=forme]{--color-primary:var(--color-secondary);--color-primary-content:var(--color-secondary-content)}
+/* Forme keeps the theme's own primary (purple) */
 [data-app=dazzle]{--color-primary:var(--color-warning);--color-primary-content:var(--color-warning-content)}
 [data-app=mirror]{--color-primary:var(--color-success);--color-primary-content:var(--color-success-content)}
 [data-app=press]{--color-primary:var(--color-error);--color-primary-content:var(--color-error-content)}
 [data-app=glass]{--color-primary:var(--color-info);--color-primary-content:var(--color-info-content)}
-[data-app=tube]{--color-primary:var(--color-accent);--color-primary-content:var(--color-accent-content)}
+[data-app=tube]{--color-primary:var(--color-secondary);--color-primary-content:var(--color-secondary-content)}
 
 /* ---- app shell (layout only; colours come from daisyUI tokens) ---- */
 :root{--pw:404px;
