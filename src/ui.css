@@ -6,6 +6,17 @@
 @source "../*/*.js";
 @plugin "daisyui" { themes: dark --default; }
 
+/* Allo (SIL Open Font License, see Allo-OFL.txt): the variable "Friendly" cut, hosted beside each app's ui.css */
+@font-face{font-family:"Allo";src:url("allo.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+
+/* each tool's own colour: one of the brighter colours from daisyUI's dark theme stands in as its primary */
+[data-app=forme]{--color-primary:var(--color-secondary);--color-primary-content:var(--color-secondary-content)}
+[data-app=dazzle]{--color-primary:var(--color-warning);--color-primary-content:var(--color-warning-content)}
+[data-app=mirror]{--color-primary:var(--color-success);--color-primary-content:var(--color-success-content)}
+[data-app=press]{--color-primary:var(--color-error);--color-primary-content:var(--color-error-content)}
+[data-app=glass]{--color-primary:var(--color-info);--color-primary-content:var(--color-info-content)}
+[data-app=tube]{--color-primary:var(--color-accent);--color-primary-content:var(--color-accent-content)}
+
 /* ---- app shell (layout only; colours come from daisyUI tokens) ---- */
 :root{--pw:404px;
   --mute:color-mix(in oklab,var(--color-base-content) 62%,transparent);
@@ -13,7 +24,7 @@
   --line2:color-mix(in oklab,var(--color-base-content) 22%,transparent)}
 *{min-width:0}
 html,body{height:100%}
-body{margin:0;font:13px/1.45 "JetBrains Mono",ui-monospace,Menlo,monospace;overflow:hidden}
+body{margin:0;font:13.5px/1.45 "Allo",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden}
 body.nopanel{--pw:0px}
 [hidden]{display:none!important}
 .stage{position:fixed;top:0;left:0;bottom:0;right:var(--pw);transition:right .25s}
@@ -88,7 +99,7 @@ input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-we
 .sw button.grad{background-size:cover}
 /* picture-thumbnail pickers */
 .styles,.looks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.styles>button,.looks>button{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:4px 4px 7px;border-radius:var(--radius-box);background:none;border:1px solid transparent;font:500 12px/1.2 inherit;font-family:inherit;color:var(--mute);text-align:left;cursor:pointer}
+.styles>button,.looks>button{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:4px 4px 7px;border-radius:var(--radius-box);background:none;border:1px solid transparent;font:500 12.5px/1.2 inherit;font-family:inherit;color:var(--mute);text-align:left;cursor:pointer}
 .styles>button:hover,.looks>button:hover{background:var(--color-base-300)}
 .styles>button.on,.looks>button.on{border-color:var(--color-primary);color:var(--color-base-content);background:color-mix(in oklab,var(--color-primary) 22%,transparent)}
 .styles i,.looks i{display:block;aspect-ratio:4/5;border-radius:var(--radius-field);border:1px solid var(--line);background:var(--color-base-300) center/cover no-repeat}
