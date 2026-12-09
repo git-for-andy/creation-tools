@@ -259,61 +259,6 @@ function pillGeo(o) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
 def('pill', 'Stamped pill', 'Wear', 'Thickness', pillGeo);
-// twelve-sided fifty-cent coin: flat sides, raised rim, sunken field; each face's relief is drawn on a canvas and read back as height
-function coinArt(side) {
-  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
-  g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const X = x => (x + 1) / 2 * S, Y = y => (1 - y) / 2 * S, star = (cx, cy, R, r, n, rot = -Math.PI / 2) => { g.beginPath(); for (let i = 0; i < n * 2; i++) { const a = rot + i * Math.PI / n, rr = i % 2 ? r : R; g.lineTo(X(cx) + Math.cos(a) * rr * S / 2, Y(cy) + Math.sin(a) * rr * S / 2); } g.closePath(); g.fill(); };
-  const arc = (txt, rad, mid, size, up) => { g.font = `600 ${size * S / 2}px Georgia, "Times New Roman", serif`; const w = [...txt].map(ch => g.measureText(ch).width + size * S * .04), tot = w.reduce((a, b) => a + b, 0) / (rad * S / 2); let a = mid + (up ? tot / 2 : -tot / 2);
-    [...txt].forEach((ch, i) => { const da = w[i] / (rad * S / 2); a += up ? -da / 2 : da / 2; g.save(); g.translate(X(0) + Math.cos(a) * rad * S / 2, Y(0) - Math.sin(a) * rad * S / 2); g.rotate(up ? Math.PI / 2 - a : -Math.PI / 2 - a); g.fillText(ch, 0, 0); g.restore(); a += up ? -da / 2 : da / 2; }); };
-  if (side === 0) {
-    // reverse: a big "50" under a seven-point star, with sweeping plumes fanning out on both sides
-    g.lineCap = 'round';
-    for (const sx of [-1, 1]) for (let i = 0; i < 13; i++) { const t = i / 12, ang = -.75 + t * 2.05, R = .7 + .05 * Math.sin(i * 2.3), ex = Math.cos(ang) * R, ey = Math.sin(ang) * R, cu = .09 + .03 * Math.sin(i * 1.9);
-      g.lineWidth = S * (.005 + .004 * Math.sin(i * 1.7) ** 2); g.beginPath(); g.moveTo(X(sx * .12), Y(-.15 + t * .3));
-      g.bezierCurveTo(X(sx * (.3 + .1 * t)), Y(-.3 + t * .7), X(sx * (ex * .8)), Y(ey * .7 - .1), X(sx * ex), Y(ey));
-      g.arc(X(sx * (ex - Math.cos(ang) * cu)), Y(ey - Math.sin(ang) * cu), cu * S / 2, -ang * sx + (sx > 0 ? 0 : Math.PI), -ang * sx + (sx > 0 ? 0 : Math.PI) + sx * 4, sx < 0); g.stroke(); }
-    g.fillStyle = '#000'; g.beginPath(); g.ellipse(X(0), Y(-.24), S * .27, S * .2, 0, 0, TAU); g.fill(); g.beginPath(); g.arc(X(0), Y(.6), S * .1, 0, TAU); g.fill(); g.fillStyle = '#fff';
-    star(0, .6, .17, .065, 7); g.font = `italic 600 ${S * .44}px Georgia, "Times New Roman", serif`; g.fillText('50', X(0), Y(-.22));
-    g.lineWidth = S * .012; g.beginPath(); g.moveTo(X(-.4), Y(-.62)); g.quadraticCurveTo(X(0), Y(-.7), X(.4), Y(-.62)); g.stroke();
-  } else {
-    // obverse: a lettered legend round the rim and the Southern Cross in the middle
-    arc('FIFTY CENTS', .76, Math.PI / 2, .13, true); arc('• 2026 •', .76, -Math.PI / 2, .12, false);
-    star(0, .36, .14, .058, 7); star(0, -.42, .14, .058, 7); star(-.36, .02, .125, .052, 7); star(.38, .12, .11, .046, 7); star(.16, -.1, .065, .03, 5);
-  }
-  const b = document.createElement('canvas'); b.width = b.height = S; const bg = b.getContext('2d'); bg.filter = 'blur(2.5px)'; bg.drawImage(c, 0, 0);
-  const d = bg.getImageData(0, 0, S, S).data, F = new Float32Array(S * S); for (let i = 0; i < S * S; i++) F[i] = d[i * 4] / 255;
-  return (x, y) => { const u = clamp((x + 1) / 2 * (S - 1), 0, S - 1.001), v = clamp((1 - y) / 2 * (S - 1), 0, S - 1.001), i = u | 0, j = v | 0, fu = u - i, fv = v - j, k = j * S + i;
-    return (F[k] * (1 - fu) + F[k + 1] * fu) * (1 - fv) + (F[k + S] * (1 - fu) + F[k + S + 1] * fu) * fv; };
-}
-let COIN_ART = null;
-function coinGeo(o) {
-  const art = COIN_ART || (COIN_ART = [coinArt(0), coinArt(1)]), q = o.q, H = .09 + o.thick * .12, rel = .006 + o.amount * .022, dip = .028, rimW = .085, ch = .012;
-  const rp = a => { const k = TAU / 12, t = ((a % k) + k) % k - k / 2; return Math.cos(k / 2) / Math.cos(t); };   // dodecagon, corners at multiples of 30°
-  const face = (fr, x, y) => { const a = Math.atan2(y, x), R = rp(a), s = Math.hypot(x, y) / R, m = 1 - rimW;
-    const wall = sstep(m - .012, m + .006, s), field = H / 2 - dip + rel * art[fr > 0 ? 0 : 1](fr > 0 ? x : -x, y) * sstep(m, m - .02, s);
-    const top = H / 2 - ch * sstep(1 - .02, 1, s) - .004 * sstep(m + .03, m + .006, s);
-    return fr * (field * (1 - wall) + top * wall); };
-  const N = 6 * Math.round(64 * q), nA = 4 * N, P = [], I = [], add = (x, y, z) => (P.push(x, y, z), P.length / 3 - 1);
-  const grid = fr => { const ids = [], edge = new Array(nA);
-    for (let gj = 0; gj <= N; gj++) for (let gi = 0; gi <= N; gi++) { const A = 2 * gi / N - 1, B = 2 * gj / N - 1; let r, ph;
-      if (A === 0 && B === 0) { r = 0; ph = 0; } else if (Math.abs(A) >= Math.abs(B)) { r = A; ph = Math.PI / 4 * B / A; } else { r = B; ph = Math.PI / 2 - Math.PI / 4 * A / B; }
-      const an = Math.atan2(Math.sin(ph) * r, Math.cos(ph) * r), R = rp(an) * Math.abs(r), x = Math.cos(an) * R, y = Math.sin(an) * R, id = add(x, y, face(fr, x, y)); ids.push(id);
-      if (gi === 0 || gj === 0 || gi === N || gj === N) edge[((Math.round(an / TAU * nA) % nA) + nA) % nA] = id; }
-    const tri = []; for (let gj = 0; gj < N; gj++) for (let gi = 0; gi < N; gi++) { const a = ids[gj * (N + 1) + gi], b = ids[gj * (N + 1) + gi + 1], c = ids[(gj + 1) * (N + 1) + gi + 1], d = ids[(gj + 1) * (N + 1) + gi];
-      (gi < N / 2) === (gj < N / 2) ? tri.push(a, b, c, a, c, d) : tri.push(a, b, d, b, c, d); }
-    return { tri, edge }; };
-  const F = grid(1), K = grid(-1), rows = [F.edge], nB = 8;
-  for (let k = 1; k < nB; k++) { const z = (H / 2 - ch) * (1 - 2 * k / nB), r = []; for (let i = 0; i < nA; i++) { const a = i / nA * TAU, R = rp(a); r.push(add(Math.cos(a) * R, Math.sin(a) * R, z)); } rows.push(r); }
-  rows.push(K.edge);
-  const side = []; for (let k = 0; k < rows.length - 1; k++) for (let i = 0; i < nA; i++) { const i2 = (i + 1) % nA, a = rows[k][i], b = rows[k][i2], c = rows[k + 1][i2], d = rows[k + 1][i]; side.push(a, b, c, a, c, d); }
-  const V = k => [P[k * 3], P[k * 3 + 1], P[k * 3 + 2]], outward = (tri, hint) => { let sum = 0; for (let n = 0; n < tri.length; n += 3) { const p0 = V(tri[n]), p1 = V(tri[n + 1]), p2 = V(tri[n + 2]), e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]], h = hint(p0);
-      sum += (e1[1] * e2[2] - e1[2] * e2[1]) * h[0] + (e1[2] * e2[0] - e1[0] * e2[2]) * h[1] + (e1[0] * e2[1] - e1[1] * e2[0]) * h[2]; }
-    if (sum < 0) for (let n = 0; n < tri.length; n += 3) { const t = tri[n + 1]; tri[n + 1] = tri[n + 2]; tri[n + 2] = t; } for (const v of tri) I.push(v); };
-  outward(F.tri, () => [0, 0, 1]); outward(K.tri, () => [0, 0, -1]); outward(side, p => [p[0], p[1], 0]);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
-}
-def('coin', 'Fifty-cent coin', 'Relief depth', 'Thickness', coinGeo);
 // glass & resin objects
 // grid surface from a function (i, j) -> [x, y, z, nx, ny, nz]; winding follows the given normals
 function gridGeo(nu, nv, f) {
@@ -920,7 +865,6 @@ const TEMPLATES = {
   'Stone tablet': { style: 'rock', objs: [T('tablet', 'stone', 1.25, [0, -.55, 0], { amount: .4, anim: 'sway', phase: 0, rot: [0, -8, 0] }), T('sunburst', 'stone', .95, [0, 1.15, -.35], { amount: .45, anim: 'sway', phase: 0, rot: [0, -8, 0] }), T('tablet', 'stone', .95, [-1.75, -.6, -.5], { amount: .2, thick: .6, seed: .2, anim: 'sway', phase: 0, rot: [0, 18, 0] }), T('sunburst', 'stone', .75, [-1.75, .8, -.75], { amount: .2, thick: .7, anim: 'sway', phase: 0, rot: [0, 18, 0] }), T('tablet', 'stone', .95, [1.75, -.6, -.5], { amount: .7, seed: .8, anim: 'sway', phase: 0, rot: [0, -28, 0] }), T('sunburst', 'stone', .75, [1.75, .8, -.75], { amount: .7, thick: .4, anim: 'sway', phase: 0, rot: [0, -28, 0] })] },
   'Stone medallion': { style: 'rock', bg: ['solid', '#3db83a'], objs: [T('medallion', 'stone', 1.75, [0, 0, 0], { seed: .31, anim: 'sway', phase: 0 })] },
   'Stone pill': { style: 'limestone', objs: [T('pill', 'limestone', 1.8, [0, 0, 0], { seed: .42, rot: [-6, -24, 0], anim: 'spin' })] },
-  'Fifty cents': { style: 'limestone', bg: ['solid', '#eeeeee'], objs: [T('coin', 'steel', 1.9, [0, 0, 0], { rot: [0, -25, 0], anim: 'spin' })] },
   'Stone crescent': { style: 'rock', bg: ['solid', '#5b48c8'], objs: [T('crescent', 'stone', 1.25, [0, .45, 0], { amount: .5, anim: 'sway', phase: 0 }), T('sunburst', 'stone', 1.0, [0, -1.3, -.3], { amount: .15, thick: .45, anim: 'sway', phase: 0 })] },
   'Chrome thorns': { style: 'thorns', objs: [T('thorns', 'chrome', 2.0, [-1.5, 1.2, 0], { seed: .21, amount: .7, anim: 'float' }), T('thorns', 'chrome', 1.9, [1.7, 1.0, -.3], { seed: .63, amount: .7, anim: 'float' }), T('thorns', 'chrome', 1.95, [-1.3, -1.6, .2], { seed: .37, amount: .7, anim: 'float' }), T('thorns', 'chrome', 1.8, [1.8, -1.6, 0], { seed: .88, amount: .7, anim: 'float' })] },
   'Chrome flames': { style: 'flames', objs: [T('flames', 'chrome', 2.5, [-.3, -.3, 0], { seed: .3, amount: .8, anim: 'sway' }), T('flames', 'chrome', 1.5, [1.7, 1.3, -.6], { seed: .71, amount: .6, rot: [0, 0, -25], anim: 'sway' })] },
@@ -1349,7 +1293,7 @@ function renderStyles() {
   $('styles').innerHTML = Object.entries(STYLES).map(([k, s]) => `<button class="style${S.style === k ? ' on' : ''}" data-s="${k}" aria-pressed="${S.style === k}"><i style="background:${s.sw}"></i><span>${esc(s.name)}</span></button>`).join('');
 }
 
-const TPL_SW = { 'Fifty cents': 'radial-gradient(circle at 50% 50%,#b9bcc2 0 42%,#eeeeee 43%)', 'Stone pill': 'radial-gradient(circle at 50% 50%,#d8d0bd 0 44%,#e9e6e0 45%)', 'Screw drive': 'linear-gradient(90deg,#101114 50%,#d9dce1 50%)', 'Candy heart': 'conic-gradient(#ff2a8c,#25e05a,#1f6cff,#ff2a8c)', 'Glass scribble': '#3a3a3e', 'Iridescent spikes': 'linear-gradient(135deg,#ff4fd8,#3be6ff,#ffd84a)', 'Lavender squiggle': 'linear-gradient(135deg,#c9b9ff,#6a66d6)', 'Chrome spirals': 'linear-gradient(135deg,#dfe6ff,#4b5a8a)', 'Fluffy blob': 'linear-gradient(135deg,#ff6a1f,#ff6ad5,#7ee03a)', 'Prism band': 'conic-gradient(#ff2030,#ffe820,#30ff60,#20d0ff,#b030ff,#ff2030)', 'Holo nut': 'linear-gradient(135deg,#ff6b8a,#ffd27a,#7dffb0,#7ab8ff)', 'Frosted asterisk': 'linear-gradient(135deg,#ff5a3a,#ffd41a 50%,#9a4cff)', 'Stone tablet': 'linear-gradient(135deg,#c4c1ba 50%,#d9c83a 50%)', 'Stone medallion': 'linear-gradient(135deg,#c4c1ba 50%,#3db83a 50%)', 'Stone crescent': 'linear-gradient(135deg,#c4c1ba 50%,#5b48c8 50%)', 'Chrome thorns': 'linear-gradient(135deg,#e8eeff,#ff9ad8 40%,#3f6ed8 60%)', 'Chrome flames': 'linear-gradient(135deg,#9fd8ff,#c0581a 50%,#f2121c 60%)', 'Neon slime': 'linear-gradient(135deg,#e8e4f4,#3dff6e 40%,#10285e 60%)' };
+const TPL_SW = { 'Stone pill': 'radial-gradient(circle at 50% 50%,#d8d0bd 0 44%,#e9e6e0 45%)', 'Screw drive': 'linear-gradient(90deg,#101114 50%,#d9dce1 50%)', 'Candy heart': 'conic-gradient(#ff2a8c,#25e05a,#1f6cff,#ff2a8c)', 'Glass scribble': '#3a3a3e', 'Iridescent spikes': 'linear-gradient(135deg,#ff4fd8,#3be6ff,#ffd84a)', 'Lavender squiggle': 'linear-gradient(135deg,#c9b9ff,#6a66d6)', 'Chrome spirals': 'linear-gradient(135deg,#dfe6ff,#4b5a8a)', 'Fluffy blob': 'linear-gradient(135deg,#ff6a1f,#ff6ad5,#7ee03a)', 'Prism band': 'conic-gradient(#ff2030,#ffe820,#30ff60,#20d0ff,#b030ff,#ff2030)', 'Holo nut': 'linear-gradient(135deg,#ff6b8a,#ffd27a,#7dffb0,#7ab8ff)', 'Frosted asterisk': 'linear-gradient(135deg,#ff5a3a,#ffd41a 50%,#9a4cff)', 'Stone tablet': 'linear-gradient(135deg,#c4c1ba 50%,#d9c83a 50%)', 'Stone medallion': 'linear-gradient(135deg,#c4c1ba 50%,#3db83a 50%)', 'Stone crescent': 'linear-gradient(135deg,#c4c1ba 50%,#5b48c8 50%)', 'Chrome thorns': 'linear-gradient(135deg,#e8eeff,#ff9ad8 40%,#3f6ed8 60%)', 'Chrome flames': 'linear-gradient(135deg,#9fd8ff,#c0581a 50%,#f2121c 60%)', 'Neon slime': 'linear-gradient(135deg,#e8e4f4,#3dff6e 40%,#10285e 60%)' };
 $('tpls').innerHTML = Object.keys(TEMPLATES).map(n => `<button class="btn btn-sm" data-t="${esc(n)}"><i style="background:${TPL_SW[n]}"></i>${esc(n)}</button>`).join('');
 $('tpls').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { loadTemplate(b.dataset.t); status('Loaded the ' + b.dataset.t + ' template.'); } });
 /* ---- uploaded 3D models: GLB / GLTF / OBJ / STL / PLY / FBX, kept in this browser's IndexedDB ---- */
@@ -1520,7 +1464,7 @@ addEventListener('keydown', e => {
 });
 
 /* =================== prompt → objects =================== */
-const SYN = [[/\bnuts?\b|\bhex(agon)?(al)?\b|\bbolts?\b|\bwashers?\b/, 'nut'], [/\basterisks?\b|\bgears?\b|\bcogs?\b|\bsprockets?\b/, 'asterisk'], [/\bthorn|\bneurons?\b|\bbarbed|\bspiky webs?\b/, 'thorns'], [/\bflames?\b|\bfire\b|\bblaze|\binferno|\bflaming/, 'flames'], [/\bslime|\bmembranes?\b|\bwebs?\b|\bcells?\b|\bnetwork/, 'membrane'], [/\bcoins?\b|\bcents?\b|\bmoney\b/, 'coin'], [/\bpills?\b|\bstamped\b|\blozenges?\b/, 'pill'], [/\btablets?\b|\bsteles?\b|\bslabs?\b|\btotems?\b|\bmonoliths?\b/, 'tablet'], [/\bmedallions?\b|\bcoins?\b|\bseals?\b|\bdiscs?\b|\bdisks?\b|\bshields?\b/, 'medallion'], [/\bsun ?bursts?\b|\bsuns?\b|\bsunrays?\b/, 'sunburst'], [/\bcrescents?\b|\bmoons?\b/, 'crescent'], [/\brunes?\b|\bglyphs?\b|\bhieroglyph|\bcarvings?\b|\bpetroglyph/, 'runes'], [/\bwire ?(frame )?(sphere|ball|globe)s?\b|\blattice|\bglobes?\b/, 'lattice'], [/\bspik(y|es?)|\burchins?\b|\bstar ?bursts?\b|\bthorny/, 'spiky'], [/\bwavy rings?\b|\bwobbly rings?\b/, 'wavering'], [/\btwist(ed|y)? (bars?|box(es)?|cubes?|columns?|pillars?)|\bcolumns?\b|\bpillars?\b/, 'twistbar'],
+const SYN = [[/\bnuts?\b|\bhex(agon)?(al)?\b|\bbolts?\b|\bwashers?\b/, 'nut'], [/\basterisks?\b|\bgears?\b|\bcogs?\b|\bsprockets?\b/, 'asterisk'], [/\bthorn|\bneurons?\b|\bbarbed|\bspiky webs?\b/, 'thorns'], [/\bflames?\b|\bfire\b|\bblaze|\binferno|\bflaming/, 'flames'], [/\bslime|\bmembranes?\b|\bwebs?\b|\bcells?\b|\bnetwork/, 'membrane'], [/\bpills?\b|\bstamped\b|\blozenges?\b/, 'pill'], [/\btablets?\b|\bsteles?\b|\bslabs?\b|\btotems?\b|\bmonoliths?\b/, 'tablet'], [/\bmedallions?\b|\bcoins?\b|\bseals?\b|\bdiscs?\b|\bdisks?\b|\bshields?\b/, 'medallion'], [/\bsun ?bursts?\b|\bsuns?\b|\bsunrays?\b/, 'sunburst'], [/\bcrescents?\b|\bmoons?\b/, 'crescent'], [/\brunes?\b|\bglyphs?\b|\bhieroglyph|\bcarvings?\b|\bpetroglyph/, 'runes'], [/\bwire ?(frame )?(sphere|ball|globe)s?\b|\blattice|\bglobes?\b/, 'lattice'], [/\bspik(y|es?)|\burchins?\b|\bstar ?bursts?\b|\bthorny/, 'spiky'], [/\bwavy rings?\b|\bwobbly rings?\b/, 'wavering'], [/\btwist(ed|y)? (bars?|box(es)?|cubes?|columns?|pillars?)|\bcolumns?\b|\bpillars?\b/, 'twistbar'],
   [/\bribbed|\bstriped|\bstripes?\b|\bgrooved/, 'ribbed'], [/\bblobs?\b|\bgoo|\bmelt|\bliquid blob|\bamoeba/, 'blob'], [/\bcubes?\b|\bbox(es)?\b|\bdice\b|\bblocks?\b/, 'cube'], [/\bdonuts?\b|\bdoughnuts?\b|\btor(us|i)\b|\bbagels?\b|\btyres?\b|\btires?\b/, 'donut'],
   [/\bknots?\b|\btangles?\b|\bpretzels?\b/, 'knot'], [/\bcoils?\b|\bsprings?\b|\bhelix|\bhelices|\bslinky/, 'coil'], [/\bsquiggl|\bwav(y|es?)\b|\bzig ?zags?\b|\bworms?\b|\bnoodles?\b|\bsnakes?\b|\bwiggl/, 'squiggle'], [/\bspirals?\b|\bswirls?\b|\bswirly\b/, 'spiral'],
   [/\bscribbl|\bdoodles?\b|\bwires?\b|\bloops? of\b|\bcurly lines?\b/, 'scribble'], [/\barcs?\b|\bmacaroni|\bhorseshoes?\b|\bu[- ]shapes?\b|\belbows?\b/, 'arc'], [/\bcones?\b|\bpyramids?\b|\bspikes?\b/, 'cone'], [/\bpipes?\b|\btubes?\b|\bcylinders?\b/, 'pipe'],
