@@ -66,7 +66,7 @@
   document.addEventListener('pointerup', e => {
     if (e.pointerType !== 'touch') return;
     const el = target(e);
-    if (el && !el.closest('button, input, select, textarea, a')) { if (cur === el) hide(); else show(el); }
+    if (el && !el.closest('button, input, select, textarea, a, .btn')) { if (cur === el) hide(); else show(el); }
     else hide();
   });
 
