@@ -68,6 +68,7 @@ Connect</textarea>
       <option value="800|Big Shoulders Display">Big Shoulders</option>
       <option value="600|Oswald">Oswald</option>
       <option value="400|Instrument Serif">Instrument Serif</option>
+      <option value="800|Allo">Allo</option>
     </select></div>
     <div class="row full"><label for="fit">Line widths</label><select class="select select-sm" id="fit">
       <option value="fit">Stretch to fill</option>
@@ -338,7 +339,7 @@ $('png').addEventListener('click',async()=>{
   busy=false; $('png').disabled=false;
 });
 document.fonts.ready.then(rebuild);
-['Archivo','Anton','Bebas Neue','Big Shoulders Display','Oswald','Instrument Serif'].forEach(f=>document.fonts.load(`700 40px "${f}"`).then(rebuild).catch(()=>{}));
+['Archivo','Anton','Bebas Neue','Big Shoulders Display','Oswald','Instrument Serif','Allo'].forEach(f=>document.fonts.load(`700 40px "${f}"`).then(rebuild).catch(()=>{}));
 setSize(); scaleNote();
 }
 </script>

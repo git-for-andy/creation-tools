@@ -134,7 +134,7 @@ const INKS = [
 const INKHEX = Object.fromEntries(INKS);
 const CMYK = [['Process Cyan', .95, 15], ['Process Magenta', .95, 75], ['Process Yellow', .95, 0], ['Process Black', .97, 45]];
 const PAPERS = [['Bright white', '#f8f7f3'], ['Natural', '#f2ede2'], ['Cream', '#eee2c6'], ['Newsprint', '#e2ddd0'], ['Recycled grey', '#d6d4cc'], ['Kraft', '#c4a378'], ['Blush', '#f5d2d2'], ['Sky', '#cfe0ec'], ['Signal red', '#e2463b']];
-const FONTS = [['Archivo Black', '400'], ['Bebas Neue', '400'], ['Instrument Serif', '400'], ['Playfair Display', '900'], ['Space Grotesk', '700'], ['Inter Tight', '800'], ['JetBrains Mono', '800']];
+const FONTS = [['Archivo Black', '400'], ['Bebas Neue', '400'], ['Instrument Serif', '400'], ['Playfair Display', '900'], ['Space Grotesk', '700'], ['Inter Tight', '800'], ['JetBrains Mono', '800'], ['Allo', '800']];
 const FORMATS = [['4:5', '4:5 portrait', 4, 5], ['1:1', 'Square', 1, 1], ['3:4', '3:4 portrait', 3, 4], ['2:3', '2:3 portrait', 2, 3], ['9:16', '9:16 story', 9, 16], ['A-p', 'A-series portrait (A4, A3, A2)', 1, Math.SQRT2], ['5:4', '5:4 landscape', 5, 4], ['3:2', '3:2 landscape', 3, 2], ['16:9', '16:9 landscape', 16, 9], ['A-l', 'A-series landscape', Math.SQRT2, 1], ['img', 'Match the image', 0, 0]];
 const SHAPES = ['round', 'ellipse', 'square', 'diamond', 'line', 'cross'], SHAPE_G = [1.4, 1.6, 1, 1.4, 1, 1];
 const ink = (name, d = .92) => ({ name, c: INKHEX[name], d });

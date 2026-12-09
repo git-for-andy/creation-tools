@@ -30,7 +30,7 @@ const STYLES = [
 const STYLE = Object.fromEntries(STYLES.map(s => [s.id, s]));
 // patterns that repeat cell by cell can slide in a straight line; the rest slide round a small circle
 const PERIODIC = new Set(['fluted', 'reeded', 'prism', 'waffle', 'block', 'hex', 'pyramid', 'ripple', 'wave', 'twist']);
-const FONTS = [['Archivo Black', '400'], ['Bebas Neue', '400'], ['Instrument Serif', '400'], ['Playfair Display', '900'], ['Space Grotesk', '700'], ['Inter Tight', '800'], ['JetBrains Mono', '800']];
+const FONTS = [['Archivo Black', '400'], ['Bebas Neue', '400'], ['Instrument Serif', '400'], ['Playfair Display', '900'], ['Space Grotesk', '700'], ['Inter Tight', '800'], ['JetBrains Mono', '800'], ['Allo', '800']];
 const FORMATS = [['4:5', '4:5 portrait', 4, 5], ['1:1', 'Square', 1, 1], ['3:4', '3:4 portrait', 3, 4], ['2:3', '2:3 portrait', 2, 3], ['9:16', '9:16 story', 9, 16], ['5:4', '5:4 landscape', 5, 4], ['3:2', '3:2 landscape', 3, 2], ['16:9', '16:9 landscape', 16, 9], ['img', 'Match the image', 0, 0]];
 // sample pictures, drawn in code at any size: soft colour fields that show the refraction off well
 const SAMPLES = [
