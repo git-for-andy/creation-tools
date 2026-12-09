@@ -20,6 +20,7 @@ const SAMPLES = [
   { id: 'bars', name: 'Colour bars', css: 'linear-gradient(90deg,#bfbfbf 0 14%,#bfbf00 14% 28%,#00bfbf 28% 42%,#00bf00 42% 56%,#bf00bf 56% 70%,#bf0000 70% 84%,#0000bf 84%)' },
   { id: 'sunset', name: 'Sunset', css: 'radial-gradient(circle at 30% 30%,#ff5a1f,transparent 60%),radial-gradient(circle at 70% 70%,#ff2d8a,#1a0f3d 70%)' },
   { id: 'grid', name: 'Grid', css: 'repeating-linear-gradient(90deg,#ddd 0 2px,transparent 2px 8px),repeating-linear-gradient(0deg,#ddd 0 2px,#222 2px 8px)' },
+  { id: 'bands', name: 'Neon bands', css: 'linear-gradient(180deg,#000 0 40%,#ff3c1e 40% 50%,#000 50% 51%,#ffe128 51% 57%,#000 57% 58%,#3c6eff 58% 68%,#000 68%)' },
   { id: 'neon', name: 'Neon', css: 'radial-gradient(circle at 30% 35%,#29ff9a,transparent 55%),radial-gradient(circle at 70% 60%,#b14dff,#05060d 70%)' },
 ];
 const PALS = {
@@ -56,9 +57,11 @@ const DEF = () => ({
   sig: { std: 'pal', dec: 'delay', lines: 288, luma: .6, chroma: .4, cdelay: 1, sat: 1, hue: 0, phase: 0, trap: .7, ghost: 0, drift: 0, hum: 0 },
   bend: { amt: 0, thr: .6, drag: .5, warp: .5, fold: .5, bits: 0, stripes: 0 },
   noise: { snow: .08, wobble: .15, track: 0, head: .3, roll: 0, drop: .15, herr: 0 },
-  scr: { ...lookSet('crt'), interlace: false },
+  scr: { ...lookSet('crt'), interlace: false, cellFlick: 0, cellVar: 0 },
   beam: { rx: .6, ry: 0, bx: -.6, by: 0, edge: .3 },
   glow: { glow: .35, hal: .25, radius: .5, persist: .25 },
+  logo: { show: false, paint: 'solid', color: '#ff4fd8', bg: 'picture', size: .55, x: .5, y: .5, rot: 0 },
+  flare: { amt: 0, h: .7, w: .12, fall: .55, core: .35, sat: 1.25, haze: .25, flick: .15 },
 });
 // presets set the effect chain and keep your source, title and canvas shape
 const PRESETS = [
@@ -75,6 +78,8 @@ const PRESETS = [
   { id: 'phosphor', name: 'Phosphor', set: { crush: { amt: 1, pal: 'green', bands: 16 }, scr: { mask: 'none', scan: .75 }, glow: { glow: .6, hal: .2, persist: .55 } } },
   { id: 'film', name: 'Film', set: { noise: { snow: .02, wobble: .05, head: 0, drop: 0 }, scr: lookSet('film'), glow: { glow: .3, hal: .5 } } },
   { id: 'plasma', name: 'Plasma', set: { sig: { lines: 480 }, noise: { snow: .02, head: 0, drop: 0 }, scr: lookSet('plasma') } },
+  { id: 'flare', name: 'Neon flare', set: { sig: { luma: .7, chroma: .45, cdelay: .5, sat: 1.15, trap: .8 }, noise: { snow: .03, wobble: .06, head: 0, drop: .03 }, scr: { ...lookSet('crt'), look: 'custom', mask: 'slot', maskAmt: .7, pitch: 300, scan: .65, sharp: .55, curve: .15, vign: .3, black: .015, flicker: .05, grain: .04, cellFlick: .35, cellVar: .25 }, beam: { rx: .4, bx: -.4, edge: .2 }, glow: { glow: .25, hal: .15, radius: .4, persist: .3 }, flare: { amt: .85, h: .72, w: .12, fall: .6, core: .4, sat: 1.35, haze: .3, flick: .2 } } },
+  { id: 'ledflare', name: 'LED flare', set: { sig: { luma: .7, chroma: .45, cdelay: .5, sat: 1.15, trap: .8, lines: 480 }, noise: { snow: .03, wobble: .06, head: 0, drop: .03 }, scr: { ...lookSet('crt'), look: 'custom', mask: 'led', maskAmt: .95, pitch: 165, scan: .3, sharp: .55, curve: .15, vign: .3, black: .015, flicker: .05, grain: .04, cellFlick: .45, cellVar: .3 }, beam: { rx: .4, bx: -.4, edge: .2 }, glow: { glow: .55, hal: .2, radius: .4, persist: .3 }, flare: { amt: 1, h: .72, w: .12, fall: .6, core: .7, sat: 1.35, haze: .3, flick: .2 } } },
   { id: 'led', name: 'LED wall', set: { noise: { snow: .02, head: 0, drop: 0 }, scr: lookSet('led'), glow: { glow: .6, hal: .2 } } },
 ];
 const PRESET = Object.fromEntries(PRESETS.map(p => [p.id, p]));
@@ -102,6 +107,7 @@ const status = m => $('st').textContent = m;
 let IMG = null, VID = null, srcName = 'Sample';
 async function loadFile(file) {
   if (!file) return;
+  if (/svg/.test(file.type) || /\.svg$/i.test(file.name || '')) { loadLogo(await file.text(), file.name || 'Logo'); return; }
   if (/^video\//.test(file.type) || /\.(mp4|mov|webm|m4v)$/i.test(file.name || '')) {
     const v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
     v.src = URL.createObjectURL(file);
@@ -119,6 +125,50 @@ async function loadFile(file) {
     S.src.sample = null; S.src.zoom = 1; S.src.x = 0; S.src.y = 0; srcDirty = true; syncUI(); commit(); status('Image loaded: ' + srcName + '.');
   } catch (e) { status('Could not open that image.'); }
 }
+/* the logo: an SVG drawn into the source like the picture, so it runs through the whole chain */
+const SAMPLE_LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M60 3 17 57h29l-8 40 45-58H54z" fill="#fff"/></svg>';
+let LOGO = null; // { img, w, h, name }
+const logoCache = { key: '', c: null };
+async function loadLogo(text, name, quiet) {
+  try {
+    const doc = new DOMParser().parseFromString(text, 'image/svg+xml'), svg = doc.documentElement;
+    if (svg.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) throw new Error('bad');
+    let vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+    const UNITS = { mm: 3.7795, cm: 37.795, in: 96, pt: 4 / 3, pc: 16, px: 1, '': 1 };
+    const len = v => { const m = /^\s*([\d.]+)\s*(mm|cm|in|pt|pc|px|)\s*$/i.exec(v || ''); return m ? parseFloat(m[1]) * UNITS[m[2].toLowerCase()] : NaN; };
+    let w = len(svg.getAttribute('width')), h = len(svg.getAttribute('height'));
+    if (vb.length !== 4 || vb.some(isNaN)) vb = null;
+    if (!(w > 0 && h > 0)) { if (vb) { w = vb[2]; h = vb[3]; } else { w = h = 300; } }
+    if (!vb) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.setAttribute('width', w); svg.setAttribute('height', h); svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
+    const img = new Image(); img.src = url; await img.decode();
+    if (LOGO) URL.revokeObjectURL(LOGO.img.src);
+    LOGO = { img, w, h, name }; logoCache.key = '';
+    try { localStorage.setItem('tube-logo', JSON.stringify({ name, text })); } catch (e) { }
+    if (!quiet) { S.logo.show = true; S.txt.show = false; syncUI(); commit(); status('Logo loaded: ' + name + '.'); }
+    else { syncUI(); }
+  } catch (e) { if (!quiet) status('Could not open that SVG. Try saving it again as a plain SVG file.'); }
+}
+// draws the logo, filled with one colour if asked, at its real pixel size so edges stay clean
+function drawLogo(c, W, H, pxScale) {
+  const L = S.logo; if (!L.show || !LOGO) return;
+  const k = L.size * Math.min(W / LOGO.w, H / LOGO.h), w = LOGO.w * k, h = LOGO.h * k;
+  const pw = Math.max(1, Math.round(w * pxScale)), ph = Math.max(1, Math.round(h * pxScale));
+  let src = LOGO.img;
+  if (L.paint === 'solid') {
+    const key = [pw, ph, L.color, LOGO.img.src].join();
+    if (logoCache.key !== key) {
+      const t = logoCache.c || (logoCache.c = document.createElement('canvas')); t.width = pw; t.height = ph;
+      const x = t.getContext('2d'); x.clearRect(0, 0, pw, ph); x.drawImage(LOGO.img, 0, 0, pw, ph);
+      x.globalCompositeOperation = 'source-in'; x.fillStyle = L.color; x.fillRect(0, 0, pw, ph); x.globalCompositeOperation = 'source-over';
+      logoCache.key = key;
+    }
+    src = logoCache.c;
+  }
+  c.save(); c.translate(L.x * W, L.y * H); c.rotate(L.rot * Math.PI / 180); c.imageSmoothingQuality = 'high';
+  c.drawImage(src, -w / 2, -h / 2, w, h); c.restore();
+}
 const media = () => VID || IMG;
 const mediaSize = () => VID ? [VID.videoWidth || 4, VID.videoHeight || 3] : IMG ? [IMG.width, IMG.height] : [4, 3];
 function fmtRatio() {
@@ -134,6 +184,11 @@ function drawSample(c, W, H, id) {
     cols.forEach((k, i) => { c.fillStyle = k; c.fillRect(i * W / 8, 0, W / 8 + 1, H * .67); });
     for (let i = 0; i < 8; i++) { const v = Math.round(i / 7 * 235); c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(i * W / 8, H * .67, W / 8 + 1, H * .16); }
     const g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#000'); g.addColorStop(1, '#fff'); c.fillStyle = g; c.fillRect(0, H * .83, W, H * .17); return;
+  }
+  if (id === 'bands') {
+    c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+    for (const [y, h, k] of [[.4, .1, '#ff3c1e'], [.51, .06, '#ffe128'], [.58, .1, '#3c6eff']]) { c.fillStyle = k; c.fillRect(0, y * H, W, h * H); }
+    return;
   }
   if (id === 'grid') {
     c.fillStyle = '#1d1d1f'; c.fillRect(0, 0, W, H); c.strokeStyle = '#e8e8e8'; c.lineWidth = 4; const s = H / 10;
@@ -186,7 +241,9 @@ const srcC = document.createElement('canvas'), srcX = srcC.getContext('2d');
 function drawSource(t) {
   const [sw, sh] = sigSize(); if (srcC.width !== sw || srcC.height !== sh) { srcC.width = sw; srcC.height = sh; }
   const H = 1000, W = Math.round(H * fmtRatio());
-  srcX.setTransform(sw / W, 0, 0, sh / H, 0, 0); drawPicture(srcX, W, H); drawTitle(srcX, W, H, t); srcX.setTransform(1, 0, 0, 1, 0, 0);
+  srcX.setTransform(sw / W, 0, 0, sh / H, 0, 0);
+  if (S.logo.show && LOGO && S.logo.bg === 'black') { srcX.fillStyle = '#000'; srcX.fillRect(0, 0, W, H); } else drawPicture(srcX, W, H);
+  drawLogo(srcX, W, H, Math.max(sw / W, sh / H)); drawTitle(srcX, W, H, t); srcX.setTransform(1, 0, 0, 1, 0, 0);
 }
 
 /* =================== shaders =================== */
@@ -316,11 +373,17 @@ void main(){
 const FS_BLUR = LIB + `
 uniform sampler2D uTex;uniform vec2 uRes,uDir;
 void main(){vec2 uv=gl_FragCoord.xy/uRes;vec3 s=vec3(0.);float w=0.;for(int k=-6;k<=6;k++){float fk=float(k);float g=exp(-fk*fk/18.);s+=texture2D(uTex,uv+uDir*fk).rgb*g;w+=g;}gl_FragColor=vec4(s/w,1.);}`;
+// 3b. flare: a tall, soft, coloured bloom, built as three blurred levels, each half the size of the last
+const FS_FLARE = LIB + `
+uniform sampler2D uTex;uniform vec2 uRes,uDir;uniform float uPre,uSat;
+vec3 pre(vec3 c){c=pow(max(c,0.),vec3(2.2));float l=dot(c,vec3(.2126,.7152,.0722));return max(mix(vec3(l),c,uSat),0.);}
+void main(){vec2 uv=gl_FragCoord.xy/uRes;vec3 s=vec3(0.);float w=0.;for(int k=-6;k<=6;k++){float fk=float(k);float g=exp(-fk*fk/14.);vec3 t=texture2D(uTex,uv+uDir*fk).rgb;s+=(uPre>.5?pre(t):t)*g;w+=g;}gl_FragColor=vec4(s/w,1.);}`;
 // 4. the screen, at output size (drawn in tiles for big exports)
 const FS_CRT = LIB + `
 uniform sampler2D uDec,uGlow;uniform vec2 uFull,uSig;uniform vec3 uTile;
 uniform float uMask,uPitch,uMaskAmt,uScan,uSharp,uCurve,uVign,uBlack,uFlick,uGrain,uGlowA,uHal,uField,uFrame,uFilm,uKs;
 uniform vec2 uCR,uCB,uWeave;uniform float uEdge;
+uniform sampler2D uF1,uF2,uF3;uniform float uFlare,uFlFall,uFlCore,uFlHaze,uFlFlick,uCellFlick,uCellVar;
 vec3 tap(vec2 uv){return texture2D(uDec,uv).rgb;}
 float pick(vec3 c,int i){return i==0?c.r:i==1?c.g:c.b;}
 float beam(vec2 uv,int ch){
@@ -346,6 +409,18 @@ vec3 mask(vec2 pp){
   if(uMask==5.){vec2 f=fract(p)-.5;float r=.3;return vec3((1.-smoothstep(r*.45,r,length(f-vec2(-.2,.12)))),(1.-smoothstep(r*.45,r,length(f-vec2(.2,.12)))),(1.-smoothstep(r*.45,r,length(f-vec2(0.,-.21)))))*4.2+.18;}
   return vec3(1.);
 }
+// each phosphor or LED gets its own brightness: a fixed unevenness, a few dim ones, and a flicker that changes every frame.
+// Cells are whole triads; the three colours in a cell flicker separately.
+vec3 cellLight(vec2 pp){
+  float per=uFull.x/uPitch;vec2 p=pp/per;float o=1./6.;
+  vec2 id=uMask==1.?floor(vec2(p.x+o,p.y*1.2)):uMask==2.?floor(vec2(p.x+o+mod(floor(p.y*1.5),2.)*.5,p.y*1.5)):uMask==3.?floor(vec2(p.x+o,p.y*.55+.5*mod(floor(p.x+o),2.))):floor(p);
+  float fr=floor(uFrame);vec3 v;
+  for(int c=0;c<3;c++){float fc=float(c);vec2 ic=id+vec2(fc*17.31,fc*5.13);
+    float a=1.-uCellVar*.55*hash(ic+.37);if(hash(ic+9.1)<uCellVar*.05)a*=.12;
+    float f=hash(ic+vec2(fr*1.31,fr*.73));a*=1.+uCellFlick*(f-.5)*1.5+uCellFlick*.9*step(.985,f);
+    if(c==0)v.r=a;else if(c==1)v.g=a;else v.b=a;}
+  return v;
+}
 void main(){
   vec2 pix=vec2(uTile.x+gl_FragCoord.x,uTile.y+uTile.z-gl_FragCoord.y);
   vec2 c=pix/uFull*2.-1.;
@@ -361,7 +436,16 @@ void main(){
   vec3 col=vec3(beam(suv+oR,0),beam(suv,1),beam(suv+oB,2));
   vec3 g=texture2D(uGlow,suv).rgb;
   col+=uGlowA*g*g*1.7+uHal*g*vec3(1.,.5,.38)*.6;
-  if(uMask>0.){float per=uFull.x/uPitch;float fade=uMask>=4.?smoothstep(3.,7.,per):smoothstep(2.,4.5,per);col*=mix(vec3(1.),mask(pp),uMaskAmt*fade);}
+  if(uFlare>0.){
+    vec3 f=texture2D(uF1,suv).rgb*.9+texture2D(uF2,suv).rgb*mix(.15,.85,uFlFall)+texture2D(uF3,suv).rgb*(mix(.03,.55,uFlFall)+uFlHaze*.9);
+    f*=1.+uFlFlick*(hash(vec2(uFrame,7.7))-.5)*.7;
+    vec3 fl=pow(f,vec3(.8))*uFlare;
+    float hot=max(max(col.r,col.g),col.b);
+    col=col*(1.+uFlCore*uFlare*.8*smoothstep(.35,1.,hot))+fl;
+    float m=max(max(col.r,col.g),col.b);if(m>1.)col=col/m*(1.+(m-1.)*(.1+uFlCore*.25));
+  }
+  if(uMask>0.){float per=uFull.x/uPitch;float fade=uMask>=4.?smoothstep(3.,7.,per):smoothstep(2.,4.5,per);vec3 m=mask(pp);if(uCellFlick+uCellVar>0.)m*=mix(vec3(1.),cellLight(pp),fade);col*=mix(vec3(1.),m,uMaskAmt*fade);}
+  else if(uCellFlick>0.)col*=1.+uCellFlick*(hash(floor(pp/max(2.,uFull.x/uPitch))+floor(uFrame)*1.7)-.5)*.5;
   if(uFilm>.5){col=pow(max(col,0.),vec3(.94,1.,1.08))*vec3(1.04,1.,.93);}
   col=col*(1.-uBlack)+uBlack*vec3(.8,.86,.92);
   col*=1.+uFlick*(hash(vec2(uFrame,3.1))-.5)*.3;
@@ -380,7 +464,7 @@ if (!gl) status('This browser has WebGL turned off, so the tube cannot be drawn 
 else {
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
   const vs = sh(gl.VERTEX_SHADER, VS);
-  for (const [n, fs] of [['mix', FS_MIX], ['comp', FS_COMP], ['blur', FS_BLUR], ['crt', FS_CRT]]) {
+  for (const [n, fs] of [['mix', FS_MIX], ['comp', FS_COMP], ['blur', FS_BLUR], ['flare', FS_FLARE], ['crt', FS_CRT]]) {
     const p = gl.createProgram(); gl.attachShader(p, vs); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     P[n] = { p, u: {} };
@@ -414,9 +498,10 @@ let R = null; // render targets
 function ensureTargets() {
   const [sw, sh] = sigSize(), gh = 200, gw = Math.max(16, Math.round(gh * fmtRatio()));
   if (R && R.sw === sw && R.sh === sh && R.gw === gw) return;
-  if (R) for (const t of [...R.mix, ...R.dec, R.ga, R.gb]) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
+  if (R) for (const t of [...R.mix, ...R.dec, R.ga, R.gb, ...R.fl]) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
+  const fl = []; for (let i = 0; i < 3; i++) { const h = 180 >> i, w = Math.max(8, Math.round(h * fmtRatio())); fl.push(mkTarget(w, h), mkTarget(w, h)); }
   if (!R) R = { src: mkTex(0, 0) };
-  Object.assign(R, { sw, sh, gw, gh, mix: [mkTarget(sw, sh), mkTarget(sw, sh)], dec: [mkTarget(sw, sh), mkTarget(sw, sh)], ga: mkTarget(gw, gh), gb: mkTarget(gw, gh), mi: 0, di: 0, mIn: null, dIn: null });
+  Object.assign(R, { sw, sh, gw, gh, mix: [mkTarget(sw, sh), mkTarget(sw, sh)], dec: [mkTarget(sw, sh), mkTarget(sw, sh)], ga: mkTarget(gw, gh), gb: mkTarget(gw, gh), fl, mi: 0, di: 0, mIn: null, dIn: null });
   srcDirty = true;
 }
 const hex3 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -464,6 +549,18 @@ function runSignal(advance) {
   use('blur');
   bindTex(0, R.dec[outDec].tex, 'uTex'); U('uRes', R.gw, R.gh); U('uDir', rad / asp / 6 * 2, 0); draw(R.ga);
   bindTex(0, R.ga.tex, 'uTex'); U('uDir', 0, rad / 6 * 2); draw(R.gb);
+  // flare: three levels, each blurred from the last, wider than tall by the Height and Width settings
+  const F = S.flare;
+  if (F.amt > 0) {
+    use('flare'); U('uSat', F.sat);
+    let srcT = R.dec[outDec].tex;
+    for (let i = 0; i < 3; i++) {
+      const a = R.fl[i * 2], b = R.fl[i * 2 + 1], sx = (.1 + F.w * 2.2) / a.w, sy = (.4 + F.h * 3.6) / a.h;
+      bindTex(0, srcT, 'uTex'); U('uRes', a.w, a.h); U('uPre', i === 0 ? 1 : 0); U('uDir', sx, 0); draw(a);
+      bindTex(0, a.tex, 'uTex'); U('uPre', 0); U('uDir', 0, sy); draw(b);
+      srcT = b.tex;
+    }
+  }
   R.out = outDec;
 }
 function screenUniforms(W, H) {
@@ -475,6 +572,8 @@ function screenUniforms(W, H) {
   U('uGlowA', S.glow.glow); U('uHal', S.glow.hal); U('uField', C.interlace ? (frameNo % 2 ? .25 : -.25) : 0); U('uFrame', frameNo % 1000); U('uFilm', C.film ? 1 : 0); U('uKs', BASE / Math.max(W, H));
   const wv = C.film ? [(Math.sin(sigT * 7.3) + Math.sin(sigT * 3.1)) * .0009, (Math.sin(sigT * 5.7) + Math.cos(sigT * 2.3)) * .0012] : [0, 0];
   U('uWeave', ...wv); U('uCR', Bm.rx, Bm.ry); U('uCB', Bm.bx, Bm.by); U('uEdge', Bm.edge);
+  const F = S.flare; bindTex(2, R.fl[1].tex, 'uF1'); bindTex(3, R.fl[3].tex, 'uF2'); bindTex(4, R.fl[5].tex, 'uF3');
+  U('uFlare', F.amt); U('uFlFall', F.fall); U('uFlCore', F.core); U('uFlHaze', F.haze); U('uFlFlick', F.flick); U('uCellFlick', C.cellFlick || 0); U('uCellVar', C.cellVar || 0);
 }
 
 /* =================== preview loop =================== */
@@ -620,9 +719,12 @@ const ROWS = {
   noiseRows: [['noise.snow', 'Snow', 0, 1, .01, pct], ['noise.wobble', 'Sync wobble', 0, 1, .01, pct], ['noise.track', 'Tracking', 0, 1, .01, pct], ['noise.head', 'Head switching', 0, 1, .01, pct], ['noise.roll', 'Vertical roll', 0, 1, .01, pct], ['noise.drop', 'Dropouts', 0, 1, .01, pct], ['noise.herr', 'Interference', 0, 1, .01, pct]],
   scrRows: [['scr.maskAmt', 'Mask strength', 0, 1, .01, pct], ['scr.pitch', 'Mask pitch', 60, 900, 1, fmtN(0, ' across')], ['scr.scan', 'Scanlines', 0, 1, .01, pct], ['scr.sharp', 'Sharpness', 0, 1, .01, pct], ['scr.curve', 'Curvature', 0, 1, .01, pct], ['scr.vign', 'Vignette', 0, 1, .01, pct], ['scr.black', 'Black level', 0, .3, .005, pct], ['scr.flicker', 'Flicker', 0, 1, .01, pct], ['scr.grain', 'Grain', 0, 1, .01, pct]],
   beamRows: [['beam.rx', 'Red across', -4, 4, .05, sgn], ['beam.ry', 'Red down', -2, 2, .05, sgn], ['beam.bx', 'Blue across', -4, 4, .05, sgn], ['beam.by', 'Blue down', -2, 2, .05, sgn], ['beam.edge', 'Edge spread', 0, 1, .01, pct]],
+  logoRows: [['logo.size', 'Size', .05, 1.2, .005, pct], ['logo.x', 'Across', 0, 1, .002, pct], ['logo.y', 'Down', 0, 1, .002, pct], ['logo.rot', 'Rotate', -180, 180, 1, fmtN(0, '°')]],
+  flareRows: [['flare.amt', 'Amount', 0, 1, .01, pct], ['flare.h', 'Height', 0, 1, .01, pct], ['flare.w', 'Width', 0, 1, .01, pct], ['flare.fall', 'Falloff', 0, 1, .01, pct], ['flare.core', 'Core', 0, 1, .01, pct], ['flare.sat', 'Saturation', 0, 2, .01, pct], ['flare.haze', 'Haze', 0, 1, .01, pct], ['flare.flick', 'Flicker', 0, 1, .01, pct]],
+  cellRows: [['scr.cellFlick', 'Cell flicker', 0, 1, .01, pct], ['scr.cellVar', 'Cell variation', 0, 1, .01, pct]],
   glowRows: [['glow.glow', 'Glow', 0, 1, .01, pct], ['glow.hal', 'Halation', 0, 1, .01, pct], ['glow.radius', 'Radius', 0, 1, .01, pct], ['glow.persist', 'Persistence', 0, 1, .01, pct]],
 };
-const SRC_KEYS = /^(src\.(zoom|x|y|fit)|txt\.|fmt|sig\.lines)/;
+const SRC_KEYS = /^(src\.(zoom|x|y|fit)|txt\.|logo\.|fmt|sig\.lines)/;
 const FMTS = {};
 for (const [box, rows] of Object.entries(ROWS)) $(box).innerHTML = rows.map(([k, l, mn, mx, st, f]) => { FMTS[k] = f; const id = 'r-' + k.replace('.', '-'); return `<div class="row"><label for="${id}">${l}</label><input class="range range-primary range-xs" type="range" id="${id}" data-k="${k}" min="${mn}" max="${mx}" step="${st}"><output></output></div>`; }).join('');
 $('font').innerHTML = ['CRT and pixel', 'Display'].map(g => `<optgroup label="${g}">${FONTS.filter(f => f[2] === g).map(([f]) => `<option value="${f}">${f}</option>`).join('')}</optgroup>`).join('');
@@ -631,6 +733,7 @@ $('presets').innerHTML = PRESETS.map(p => `<button class="btn btn-sm" data-prese
 $('looks').innerHTML = Object.entries(LOOKS).map(([k, l]) => `<button data-look="${k}">${l.name}</button>`).join('');
 $('samples').innerHTML = SAMPLES.map(s => `<button class="grad" data-smp="${s.id}" title="${s.name}" aria-label="${s.name} sample" style="background:${s.css};--c:${s.css}"></button>`).join('');
 $('pals').innerHTML = Object.entries(PALS).map(([k, c]) => { const g = `linear-gradient(135deg,${c.slice(1).join(',')})`; return `<button class="grad" data-pal="${k}" title="${PAL_NAMES[k]}" aria-label="${PAL_NAMES[k]} palette" style="background:${g};--c:${g}"></button>`; }).join('');
+$('lcol').innerHTML = TCOLS.filter(t => t[1] !== '#111111').concat([['Red', '#ff3c1e'], ['Blue', '#3c6eff']]).map(([n, c]) => `<button data-lc="${c}" title="${n}" aria-label="${n} logo" style="background:${c};--c:${c}"></button>`).join('');
 $('tcol').innerHTML = TCOLS.map(([n, c]) => `<button data-tc="${c}" title="${n}" aria-label="${n} title" style="background:${c};--c:${c}"></button>`).join('');
 function syncPlay() { $('play').textContent = playing ? 'Pause' : 'Play'; $('play').setAttribute('aria-pressed', !playing); if (VID) { if (playing) VID.play().catch(() => { }); else VID.pause(); } $('vidPlay').hidden = true; }
 function syncUI() {
@@ -644,6 +747,8 @@ function syncUI() {
   $('pals').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.pal === S.crush.pal));
   $('tcol').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tc === S.txt.color)); $('tcolPick').value = S.txt.color;
   $('txt').value = S.txt.text;
+  $('lcol').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.lc === S.logo.color)); $('lcolPick').value = S.logo.color;
+  $('logoName').textContent = LOGO && S.logo.show ? LOGO.name : ''; $('lcolLine').hidden = S.logo.paint !== 'solid';
   const pn = (PRESET[S.preset] || { name: 'Custom' }).name; $('preName').textContent = pn; $('preSmall').textContent = pn;
   $('srcName').textContent = media() ? srcName : (SAMPLES.find(s => s.id === S.src.sample) || SAMPLES[0]).name;
   $('rorName').textContent = S.ror.mode === 'off' ? '' : S.ror.mode === 'replace' ? 'Generator' : S.ror.mode === 'blend' ? 'Screened in' : 'Mask';
@@ -658,12 +763,13 @@ panel.addEventListener('input', e => {
   if (el.matches('input[type=range][data-k]')) { const k = el.dataset.k; setP(k, +el.value); el.closest('.row').querySelector('output').textContent = FMTS[k](+el.value); if (k.startsWith('scr.') && k !== 'scr.look') { $('lookName').textContent = (LOOKS[S.scr.look] || { name: 'Custom' }).name; } if (SRC_KEYS.test(k)) render(); else redraw(); return; }
   if (el.id === 'txt') { S.txt.text = el.value; render(); return; }
   if (el.id === 'tcolPick') { S.txt.color = el.value; syncUI(); return; }
+  if (el.id === 'lcolPick') { S.logo.color = el.value; syncUI(); return; }
 });
 panel.addEventListener('change', e => {
   const el = e.target;
   if (el.matches('input[type=checkbox][data-k]')) { setP(el.dataset.k, el.checked); syncUI(); }
   else if (el.matches('select[data-k]')) { setP(el.dataset.k, el.value); syncUI(); if (el.dataset.k === 'txt.font') document.fonts.load(fontCSS(S.txt.font, 40)).then(render); }
-  else if (el.id === 'snd') return;
+  else if (el.id === 'snd' || el.id === 'logoFile') return;
   commit();
 });
 $('txt').addEventListener('blur', commit);
@@ -676,17 +782,21 @@ panel.addEventListener('click', e => {
   if (b.dataset.smp) { IMG = null; if (VID) { VID.pause(); URL.revokeObjectURL(VID.src); VID = null; } S.src.sample = b.dataset.smp; syncUI(); commit(); return; }
   if (b.dataset.pal) { S.crush.pal = b.dataset.pal; if (!S.crush.amt) S.crush.amt = 1; syncUI(); commit(); return; }
   if (b.dataset.tc) { S.txt.color = b.dataset.tc; syncUI(); commit(); return; }
+  if (b.dataset.lc) { S.logo.color = b.dataset.lc; syncUI(); commit(); return; }
 });
 function applyPreset(id) {
   const p = PRESET[id]; if (!p) return;
-  const keep = { fmt: S.fmt, src: S.src, txt: S.txt }, keepTxt = JSON.parse(JSON.stringify(S.txt));
-  S = merge(merge(DEF(), JSON.parse(JSON.stringify(p.set))), { fmt: keep.fmt, src: keep.src, txt: keepTxt, preset: id });
+  const keep = { fmt: S.fmt, src: S.src, txt: S.txt }, keepTxt = JSON.parse(JSON.stringify(S.txt)), keepLogo = JSON.parse(JSON.stringify(S.logo));
+  S = merge(merge(DEF(), JSON.parse(JSON.stringify(p.set))), { fmt: keep.fmt, src: keep.src, txt: keepTxt, logo: keepLogo, preset: id });
   syncUI(); commit(); status(p.name + '.');
 }
 function stepPreset(d) { const i = PRESETS.findIndex(p => p.id === S.preset); applyPreset(PRESETS[(i + d + PRESETS.length) % PRESETS.length].id); }
 $('prevP').onclick = () => stepPreset(-1); $('nextP').onclick = () => stepPreset(1);
 $('play').onclick = () => { playing = !playing; syncPlay(); };
 $('open2').onclick = () => $('file').click();
+$('openLogo').onclick = () => $('logoFile').click();
+$('logoFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadLogo(await f.text(), f.name || 'Logo'); };
+$('sampleLogo').onclick = () => loadLogo(SAMPLE_LOGO, 'Sample bolt');
 $('file').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
 $('hide').onclick = () => { document.body.classList.add('nopanel'); setTimeout(() => needDraw = true, 300); };
 $('show').onclick = () => { document.body.classList.remove('nopanel'); setTimeout(() => needDraw = true, 300); };
@@ -702,12 +812,12 @@ document.addEventListener('keydown', e => {
 // drag on the screen moves the title, or the picture when the title is hidden or scrolling
 let drag = null;
 cv.addEventListener('pointerdown', e => {
-  const r = cv.getBoundingClientRect(), useTxt = S.txt.show && S.txt.text.trim() && S.txt.scroll === 'none';
-  drag = { x: e.clientX, y: e.clientY, w: r.width, h: r.height, useTxt, a: useTxt ? [S.txt.x, S.txt.y] : [S.src.x, S.src.y] }; cv.setPointerCapture(e.pointerId); cv.classList.add('drag');
+  const r = cv.getBoundingClientRect(), useTxt = S.txt.show && S.txt.text.trim() && S.txt.scroll === 'none', useLogo = !useTxt && S.logo.show && !!LOGO;
+  drag = { x: e.clientX, y: e.clientY, w: r.width, h: r.height, useTxt, useLogo, a: useTxt ? [S.txt.x, S.txt.y] : useLogo ? [S.logo.x, S.logo.y] : [S.src.x, S.src.y] }; cv.setPointerCapture(e.pointerId); cv.classList.add('drag');
 });
 cv.addEventListener('pointermove', e => {
   if (!drag) return; const dx = (e.clientX - drag.x) / drag.w, dy = (e.clientY - drag.y) / drag.h;
-  if (drag.useTxt) { S.txt.x = clamp(drag.a[0] + dx, 0, 1); S.txt.y = clamp(drag.a[1] + dy, 0, 1); } else { S.src.x = clamp(drag.a[0] + dx, -.6, .6); S.src.y = clamp(drag.a[1] + dy, -.6, .6); }
+  if (drag.useTxt) { S.txt.x = clamp(drag.a[0] + dx, 0, 1); S.txt.y = clamp(drag.a[1] + dy, 0, 1); } else if (drag.useLogo) { S.logo.x = clamp(drag.a[0] + dx, 0, 1); S.logo.y = clamp(drag.a[1] + dy, 0, 1); } else { S.src.x = clamp(drag.a[0] + dx, -.6, .6); S.src.y = clamp(drag.a[1] + dy, -.6, .6); }
   render();
 });
 const endDrag = () => { if (!drag) return; drag = null; cv.classList.remove('drag'); syncUI(); commit(); };
@@ -724,6 +834,7 @@ document.addEventListener('paste', e => { if (e.target.matches('textarea,input')
 
 /* =================== start =================== */
 syncUI(); updHist();
+try { const sl = JSON.parse(localStorage.getItem('tube-logo') || 'null'); if (sl && sl.text) loadLogo(sl.text, sl.name, true); } catch (e) { }
 document.fonts.load(fontCSS(S.txt.font, 40)).then(render).catch(() => { });
 document.fonts.ready.then(render);
 requestAnimationFrame(frame);

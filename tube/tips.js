@@ -30,6 +30,18 @@ window.TIPS = {
   'label[for="r-txt-y"]': 'Moves the title up or down.',
   'label[for="r-txt-speed"]': 'How fast the title rolls or crawls.',
 
+  // Logo
+  '.chk:has([data-k="logo.show"])': 'Puts your SVG logo on the screen. It goes through the signal, flare and screen like everything else.',
+  '#openLogo': 'Choose an SVG logo from your device. You can also drop one anywhere.',
+  '#sampleLogo': 'Uses a built-in lightning bolt, to try the effects before you have a logo.',
+  '.line:has([data-k="logo.paint"]) > span': 'Fill the whole logo with one bright colour, or keep the colours it was drawn with.',
+  '.line:has(#lcol) > span': 'The colour the logo is filled with.',
+  '.line:has([data-k="logo.bg"]) > span': 'What is behind the logo: the picture from Source, or plain black so only the logo glows.',
+  'label[for="r-logo-size"]': 'How big the logo is. At 100% it fills the screen\'s height or width.',
+  'label[for="r-logo-x"]': 'Moves the logo left or right. You can also drag it on the screen.',
+  'label[for="r-logo-y"]': 'Moves the logo up or down. You can also drag it on the screen.',
+  'label[for="r-logo-rot"]': 'Turns the logo.',
+
   // Mixer
   '.line:has([data-k="mix.fb"]) > span': 'Loops the picture back into itself, like a camera pointed at its own monitor. Each mode blends the echoes differently.',
   'label[for="r-mix-amt"]': 'How strongly the echoes show.',
@@ -109,6 +121,8 @@ window.TIPS = {
   'label[for="r-scr-black"]': 'Lifts black to a dull grey, like a CRT that is switched on but showing nothing.',
   'label[for="r-scr-flicker"]': 'A slight flicker in brightness from frame to frame.',
   'label[for="r-scr-grain"]': 'Fine noise over the screen surface.',
+  'label[for="r-scr-cellFlick"]': 'Each phosphor or LED flickers on its own, frame by frame, with the odd one flaring bright. Best seen with a big mask pitch.',
+  'label[for="r-scr-cellVar"]': 'Some phosphors or LEDs are dimmer than others, and a few are nearly dead, like a well-used screen.',
   '.chk:has([data-k="scr.interlace"])': 'Draws odd and even lines on alternate frames, so moving things comb and shimmer.',
 
   // Beam convergence
@@ -123,6 +137,16 @@ window.TIPS = {
   'label[for="r-glow-hal"]': 'A wide, faint haze around highlights, as light scatters in the glass of the tube.',
   'label[for="r-glow-radius"]': 'How far the glow and halation spread.',
   'label[for="r-glow-persist"]': 'Bright things leave a fading trail as they move, like slow phosphor.',
+
+  // Flare
+  'label[for="r-flare-amt"]': 'How strongly everything bright blooms into a coloured haze, like neon through a misty screen.',
+  'label[for="r-flare-h"]': 'How far the bloom reaches up and down.',
+  'label[for="r-flare-w"]': 'How far the bloom reaches sideways. Keep it low for the tall streaks of light.',
+  'label[for="r-flare-fall"]': 'How slowly the bloom fades with distance. Higher lets the glow travel further across the screen.',
+  'label[for="r-flare-core"]': 'Makes the brightest parts burn hotter, so they look lit from inside.',
+  'label[for="r-flare-sat"]': 'How coloured the bloom is. Low gives a white haze; high gives rich, tinted light.',
+  'label[for="r-flare-haze"]': 'A faint wash of colour that fills the dark parts of the screen.',
+  'label[for="r-flare-flick"]': 'Makes the bloom pulse slightly from frame to frame while playing.',
 
   // Canvas and export
   'label[for="fmt"]': 'The proportions of the screen.',

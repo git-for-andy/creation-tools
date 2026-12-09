@@ -63,6 +63,17 @@
     <div id="txtRows"></div>
   </div></details>
 
+  <details class="collapse collapse-arrow"><summary class="collapse-title">Logo <small class="badge badge-ghost badge-sm" id="logoName"></small></summary><div class="collapse-content">
+    <label class="chk"><input type="checkbox" class="toggle toggle-primary toggle-sm" data-k="logo.show"> Show the logo</label>
+    <div class="btns"><button class="btn btn-sm" id="openLogo">Open SVG…</button><button class="btn btn-sm" id="sampleLogo">Use the sample</button></div>
+    <input type="file" id="logoFile" accept=".svg,image/svg+xml" hidden>
+    <div class="line"><span>Colour</span><div class="seg" data-k="logo.paint"><button class="btn btn-sm" data-v="solid">One colour</button><button class="btn btn-sm" data-v="own">Its own colours</button></div></div>
+    <div class="line" id="lcolLine"><span>Fill</span><div class="sw" id="lcol"></div><input type="color" id="lcolPick" aria-label="Custom logo colour"></div>
+    <div class="line"><span>Behind</span><div class="seg" data-k="logo.bg"><button class="btn btn-sm" data-v="picture">Picture</button><button class="btn btn-sm" data-v="black">Black</button></div></div>
+    <div id="logoRows"></div>
+    <p class="note">Drop an SVG anywhere to use it as the logo. It runs through the whole chain, so it is as sharp as the signal's line count.</p>
+  </div></details>
+
   <details class="collapse collapse-arrow"><summary class="collapse-title">Mixer <small class="badge badge-ghost badge-sm">WJ-AVE5</small></summary><div class="collapse-content">
     <div class="line"><span>Feedback</span><div class="seg" data-k="mix.fb"><button class="btn btn-sm" data-v="off">Off</button><button class="btn btn-sm" data-v="key" title="Luma key: the loop shows through the dark parts">Key</button><button class="btn btn-sm" data-v="mix">Mix</button><button class="btn btn-sm" data-v="add">Add</button><button class="btn btn-sm" data-v="lighten">Lighten</button></div></div>
     <div id="fbRows"></div>
@@ -97,10 +108,13 @@
     <div class="chips" id="looks"></div>
     <div class="line"><span>Mask</span><div class="seg" data-k="scr.mask"><button class="btn btn-sm" data-v="none">None</button><button class="btn btn-sm" data-v="grille">Grille</button><button class="btn btn-sm" data-v="shadow">Dots</button><button class="btn btn-sm" data-v="slot">Slot</button><button class="btn btn-sm" data-v="plasma">Plasma</button><button class="btn btn-sm" data-v="led">LED</button></div></div>
     <div id="scrRows"></div>
+    <div id="cellRows"></div>
     <label class="chk"><input type="checkbox" class="toggle toggle-primary toggle-sm" data-k="scr.interlace"> Interlace (fields alternate)</label>
   </div></details>
 
   <details class="collapse collapse-arrow"><summary class="collapse-title">Beam convergence</summary><div class="collapse-content"><div id="beamRows"></div><p class="note">Moves the red and blue guns against green, as a misaligned tube does: the split grows towards the edges with Edge spread.</p></div></details>
+
+  <details class="collapse collapse-arrow"><summary class="collapse-title">Flare</summary><div class="collapse-content"><div id="flareRows"></div><p class="note">A tall, coloured bloom from everything bright, added before the mask so the phosphors show through it. Try the Neon bands sample.</p></div></details>
 
   <details class="collapse collapse-arrow"><summary class="collapse-title">Glow and halation</summary><div class="collapse-content"><div id="glowRows"></div></div></details>
 
@@ -121,8 +135,8 @@
   </div></details>
 </aside>
 <script src="hex.js?v=1"></script>
-<script src="app.js?v=3"></script>
-<script src="tips.js?v=1"></script>
+<script src="app.js?v=4"></script>
+<script src="tips.js?v=2"></script>
 <script src="tip.js?v=1"></script>
 </body>
 </html>
