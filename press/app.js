@@ -620,10 +620,10 @@ function shareCard(blob, name, fallback) {
   const file = new File([blob], name, { type: 'image/png' });
   const canFiles = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
   document.getElementById('shareCard')?.remove();
-  const mb = (blob.size / 1048576).toFixed(1), c = document.createElement('div'); c.id = 'shareCard'; c.className = 'glass'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Save your print');
-  c.innerHTML = `<div class="sc-t">Print ready <span>${mb} MB</span></div><div class="sc-b"><button class="pri" id="scPhotos">Save to Photos</button><button id="scFile">Save as file</button><button id="scX" aria-label="Close">✕</button></div><p class="sc-h">${canFiles ? 'In the share sheet, tap <b>Save Image</b>.' : 'Opens the image: press and hold it, then tap <b>Save to Photos</b>.'}</p>`;
+  const mb = (blob.size / 1048576).toFixed(1), c = document.createElement('div'); c.id = 'shareCard'; c.className = 'card card-border bg-base-200 shadow-xl'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Save your print');
+  c.innerHTML = `<div class="sc-t">Print ready <span>${mb} MB</span></div><div class="sc-b"><button class="btn btn-sm btn-primary pri" id="scPhotos">Save to Photos</button><button class="btn btn-sm" id="scFile">Save as file</button><button class="btn btn-sm" id="scX" aria-label="Close">✕</button></div><p class="sc-h">${canFiles ? 'In the share sheet, tap <b>Save Image</b>.' : 'Opens the image: press and hold it, then tap <b>Save to Photos</b>.'}</p>`;
   document.body.appendChild(c);
-  const viewer = () => { const url = URL.createObjectURL(blob), v = document.createElement('div'); v.id = 'photoView'; v.innerHTML = `<p>Press and hold the image, then tap <b>Save to Photos</b>.</p><img alt="Your print" src="${url}"><button id="pvX">Done</button>`; document.body.appendChild(v); v.querySelector('#pvX').onclick = () => { v.remove(); URL.revokeObjectURL(url); }; };
+  const viewer = () => { const url = URL.createObjectURL(blob), v = document.createElement('div'); v.id = 'photoView'; v.innerHTML = `<p>Press and hold the image, then tap <b>Save to Photos</b>.</p><img alt="Your print" src="${url}"><button class="btn btn-sm" id="pvX">Done</button>`; document.body.appendChild(v); v.querySelector('#pvX').onclick = () => { v.remove(); URL.revokeObjectURL(url); }; };
   c.querySelector('#scPhotos').onclick = async () => { if (canFiles) { try { await navigator.share({ files: [file] }); status('Shared ' + name); c.remove(); return; } catch (e) { if (e && e.name === 'AbortError') return; } } c.remove(); viewer(); };
   c.querySelector('#scFile').onclick = () => { c.remove(); fallback(); };
   c.querySelector('#scX').onclick = () => c.remove();
@@ -649,7 +649,7 @@ const ROWS = {
   paperRows: [['paper.tex', 'Texture', 0, 1, .01, pct], ['paper.fibres', 'Fibres', 0, 1, .01, pct], ['paper.flecks', 'Flecks', 0, 1, .01, pct], ['paper.crumple', 'Crumple', 0, 1, .01, pct]],
 };
 const FMTS = {};
-for (const [box, rows] of Object.entries(ROWS)) $(box).innerHTML = rows.map(([k, l, mn, mx, st, f, tag]) => { FMTS[k] = f; const id = 'r-' + k.replace('.', '-'); return `<div class="row"${tag ? ` data-tag="${tag}"` : ''}><label for="${id}">${l}</label><input type="range" id="${id}" data-k="${k}" min="${mn}" max="${mx}" step="${st}"><output></output></div>`; }).join('');
+for (const [box, rows] of Object.entries(ROWS)) $(box).innerHTML = rows.map(([k, l, mn, mx, st, f, tag]) => { FMTS[k] = f; const id = 'r-' + k.replace('.', '-'); return `<div class="row"${tag ? ` data-tag="${tag}"` : ''}><label for="${id}">${l}</label><input class="range range-primary range-xs" type="range" id="${id}" data-k="${k}" min="${mn}" max="${mx}" step="${st}"><output></output></div>`; }).join('');
 $('font').innerHTML = FONTS.map(([f]) => `<option value="${f}">${f}</option>`).join('');
 $('fmt').innerHTML = FORMATS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
 $('papers').innerHTML = PAPERS.map(([n, c]) => `<button data-c="${c}" title="${n}" aria-label="${n} paper" style="background:${c};--c:${c}"></button>`).join('');
@@ -663,7 +663,7 @@ $('looks').innerHTML = Object.entries(LOOKS).map(([n, L]) => {
 function renderInks() {
   const cm = S.mode === 'halftone' && S.ht.set === 'cmyk', n = S.mode === 'halftone' ? (S.ht.set === 'duo' ? 2 : 1) : S.nInk;
   $('inks').hidden = cm; $('cmykNote').hidden = !cm; $('nInkLine').hidden = S.mode === 'halftone';
-  $('inks').innerHTML = cm ? '' : S.inks.slice(0, n).map((k, i) => `<div class="ink"><b>${i + 1}</b><select data-ink="${i}" aria-label="Ink ${i + 1}">${inkOpts}</select><input type="color" data-inkc="${i}" value="${k.c}" aria-label="Ink ${i + 1} colour"><div class="dens"><label for="dn${i}">Density</label><input type="range" id="dn${i}" data-inkd="${i}" min=".3" max="1" step=".01" value="${k.d}"><output>${pct(k.d)}</output></div></div>`).join('');
+  $('inks').innerHTML = cm ? '' : S.inks.slice(0, n).map((k, i) => `<div class="ink"><b>${i + 1}</b><select class="select select-sm" data-ink="${i}" aria-label="Ink ${i + 1}">${inkOpts}</select><input type="color" data-inkc="${i}" value="${k.c}" aria-label="Ink ${i + 1} colour"><div class="dens"><label for="dn${i}">Density</label><input class="range range-primary range-xs" type="range" id="dn${i}" data-inkd="${i}" min=".3" max="1" step=".01" value="${k.d}"><output>${pct(k.d)}</output></div></div>`).join('');
   $('inks').querySelectorAll('select[data-ink]').forEach(s => { const k = S.inks[+s.dataset.ink]; s.value = INKHEX[k.name] === k.c ? k.name : 'Custom'; });
   $('inkName').textContent = cm ? 'CMYK' : S.inks.slice(0, n).map(k => k.name).join(' + ');
 }
@@ -765,38 +765,6 @@ document.addEventListener('dragover', e => { if (hasFile(e)) e.preventDefault();
 document.addEventListener('drop', e => { dragDepth = 0; $('drop').classList.remove('on'); const f = [...(e.dataTransfer?.files || [])].find(f => /^image\//.test(f.type)); if (f) { e.preventDefault(); loadImage(f); } });
 document.addEventListener('paste', e => { if (e.target.matches('textarea,input')) return; const it = [...(e.clipboardData?.items || [])].find(i => /^image\//.test(i.type)); if (it) { e.preventDefault(); loadImage(it.getAsFile()); } });
 
-/* =================== bar sliders (as in Forme) =================== */
-const WK_PITCH = 7, WK_MOTION = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const wkFrac = el => clamp((+el.value - +el.min) / ((+el.max - +el.min) || 1), 0, 1);
-function wakeify(el) {
-  if (el._wk) return el._wk;
-  const wrap = document.createElement('span'), tr = document.createElement('span');
-  wrap.className = 'wks'; tr.className = 'wks-track'; tr.setAttribute('aria-hidden', 'true');
-  el.parentNode.insertBefore(wrap, el); wrap.append(tr, el);
-  const st = el._wk = { wrap, tr, bars: [], energy: new Float32Array(0), at: wkFrac(el), lit: -2, down: false, lastX: 0, lastT: 0, speed: 0, raf: 0 };
-  const layout = () => { const w = tr.clientWidth; if (!w) return; const n = Math.max(8, Math.floor((w + 4) / WK_PITCH)); if (n === st.bars.length) return; tr.textContent = ''; st.bars = []; st.energy = new Float32Array(n); st.lit = -2; for (let i = 0; i < n; i++) { const b = document.createElement('span'); b.className = 'wks-bar'; tr.append(b); st.bars.push(b); } wkPaint(el); };
-  st.layout = layout; new ResizeObserver(layout).observe(tr); layout();
-  const setFromX = x => { const r = tr.getBoundingClientRect(), f = clamp((x - r.left) / (r.width || 1), 0, 1), old = el.value; el.value = +el.min + f * (+el.max - +el.min); if (el.value !== old) el.dispatchEvent(new Event('input', { bubbles: true })); };
-  wrap.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); try { wrap.setPointerCapture(e.pointerId); } catch (_) { } st.down = true; st.lastX = e.clientX; st.lastT = performance.now(); st.speed = 0; el.focus({ preventScroll: true, focusVisible: false }); setFromX(e.clientX); });
-  wrap.addEventListener('pointermove', e => { if (!st.down) return; const now = performance.now(), dt = Math.max(.008, (now - st.lastT) / 1000); st.speed = st.speed * .5 + Math.abs(e.clientX - st.lastX) / dt * .5; st.lastX = e.clientX; st.lastT = now; setFromX(e.clientX); });
-  const up = () => { if (!st.down) return; st.down = false; el.dispatchEvent(new Event('change', { bubbles: true })); };
-  wrap.addEventListener('pointerup', up); wrap.addEventListener('pointercancel', () => { st.down = false; });
-  return st;
-}
-function wkPaint(el) { const st = el._wk, n = st.bars.length; if (!n) return; const lit = Math.round(wkFrac(el) * (n - 1)), any = +el.value > +el.min || +el.min < 0, L = any ? lit : -1; if (L === st.lit) return; st.lit = L; for (let i = 0; i < n; i++) st.bars[i].toggleAttribute('data-on', i <= L); }
-function wkLoop(st) {
-  if (st.raf) return; let prev = performance.now();
-  const run = now => { const dt = Math.min(.05, (now - prev) / 1000), fall = Math.exp(-dt * 6.5); prev = now; let alive = false; for (let i = 0; i < st.energy.length; i++) { const e0 = st.energy[i]; let e = e0 * fall; if (e < .002) e = 0; else alive = true; st.energy[i] = e; if (e0) { const b = st.bars[i]; b.style.transform = e ? `scaleY(${(1 + e * 1.6).toFixed(3)})` : ''; b.style.setProperty('--o', (.32 + .68 * Math.min(1, e * 1.6)).toFixed(3)); } } st.raf = alive || st.down ? requestAnimationFrame(run) : 0; };
-  st.raf = requestAnimationFrame(run);
-}
-function wkMove(el) {
-  const st = el._wk || wakeify(el), f = wkFrac(el), n = st.bars.length;
-  if (n && WK_MOTION && f !== st.at) { const sp = st.down ? st.speed : 600, push = 1 - Math.exp(-sp / 900), a = Math.round(st.at * (n - 1)), b = Math.round(f * (n - 1)); for (let i = Math.min(a, b); i <= Math.max(a, b); i++) st.energy[i] = Math.max(st.energy[i], push); wkLoop(st); }
-  st.at = f; wkPaint(el);
-}
-document.addEventListener('input', e => { if (e.target.type === 'range' && e.target._wk) wkMove(e.target); });
-new MutationObserver(() => document.querySelectorAll('#panel input[type=range]').forEach(el => el._wk || wakeify(el))).observe(panel, { childList: true, subtree: true });
-(function sliderLoop() { document.querySelectorAll('#panel input[type=range]').forEach(el => { const st = el._wk || wakeify(el); if (!st.bars.length) st.layout(); const f = wkFrac(el); if (f !== st.at && !st.raf) st.at = f; wkPaint(el); }); setTimeout(sliderLoop, 120); })();
 
 /* =================== start =================== */
 syncUI(); updHist(); render();
