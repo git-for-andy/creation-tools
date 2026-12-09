@@ -26,6 +26,7 @@ const STYLES = [
   { id: 'flemish', name: 'Flemish', pat: 12, cell: 110, relief: .5, depth: 150 },
   { id: 'frosted', name: 'Frosted', pat: 13, cell: 24, relief: .35, depth: 40, frost: .55 },
   { id: 'twist', name: 'Twisted reeds', pat: 14, cell: 30, relief: 1, depth: 90 },
+  { id: 'capsule', name: 'Capsules', pat: 15, cell: 150, relief: 1.3, depth: 240 },
 ];
 const STYLE = Object.fromEntries(STYLES.map(s => [s.id, s]));
 // patterns that repeat cell by cell can slide in a straight line; the rest slide round a small circle
@@ -149,6 +150,19 @@ float height(vec2 p){
   if(uPat==11){vec2 i=floor(q),f=fract(q);float m=8.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(float(x),float(y));vec2 c=o+.15+.7*vec2(hash(i+o),hash(i+o+5.3));m=min(m,dot(f-c,f-c));}return min(1.,m*2.2);}
   if(uPat==12){vec2 w=vec2(vnoise(q*.7),vnoise(q*.7+5.2))-.5;return smoothstep(.2,.8,vnoise(q+w*2.4));}
   if(uPat==13)return vnoise(q*3.)*.5+vnoise(q*7.3+11.)*.32+vnoise(q*16.1+23.)*.18;
+  if(uPat==15){
+    // capsules: tall columns, each a stack of rounded pill-shaped panes of uneven height
+    float col=floor(q.x),u=fract(q.x)-.5;
+    float rs=mix(2.5,6.,hash(vec2(col,1.7)));             // panes per column width in this column
+    float t=q.y*rs+hash(vec2(col,3.1))*7.,r=floor(t),f=fract(t);
+    float hr=hash(vec2(col,r)),n=hr<.3?2.:(hr<.42?3.:1.); // some panes split in two or three
+    f=fract(f*n);
+    float ph=1./(rs*n);                                    // pane height, in column widths
+    vec2 b=vec2(.5,ph*.5)-.018,lp=vec2(u,(f-.5)*ph),m=abs(lp)/b;
+    // each pane is a short horizontal cylinder whose ends round off at the column edges
+    float e=pow(m.x,6.)+m.y*m.y;
+    return (e<1.?sqrt(1.-e)*.78:0.)+.22*dome(u*2.);
+  }
   float z=q.y*.12;return dome(fract(q.x+sin(z*PI)*.5)*2.-1.);
 }
 bool mortar(vec2 p){if(uPat!=4||uGap<.001)return false;vec2 u=abs(fract(p/uCell+uShift)*2.-1.);return max(u.x,u.y)>1.-uGap;}
