@@ -1283,17 +1283,12 @@ canvas.addEventListener('pointerup', e => {
   const hit = ray.intersectObjects(pickers, false)[0]; select(hit ? hit.object.userData.id : null);
 });
 
-/* =================== UI: styles, templates, library =================== */
+/* =================== UI: templates, uploaded models =================== */
 function renderStyles() {
+  if (!$('styles')) return;
   $('styles').innerHTML = Object.entries(STYLES).map(([k, s]) => `<button class="style${S.style === k ? ' on' : ''}" data-s="${k}" aria-pressed="${S.style === k}"><i style="background:${s.sw}"></i><span>${esc(s.name)}</span></button>`).join('');
 }
-// picking a style restyles the whole scene: lighting, background and every object's finish
-const RESIN_COLS = ['#ff4a2a', '#9a4cff', '#ffd21a', '#ff3d7a', '#2ab8ff'];
-$('styles').addEventListener('click', e => {
-  const b = e.target.closest('[data-s]'); if (!b) return; applyStyleSettings(b.dataset.s);
-  const f = STYLES[S.style].fin; S.objects.forEach((o, i) => { if (o.finish === f) return; o.finish = f; o.fx = FIN[f].fx ?? .5; o.color = f === 'fur' ? FUR_COLS[i % FUR_COLS.length] : f === 'resin' ? RESIN_COLS[i % RESIN_COLS.length] : FIN[f].color; });
-  rebuildAll(); commit();
-});
+
 const TPL_SW = { 'Stone pill': 'radial-gradient(circle at 50% 50%,#d8d0bd 0 44%,#e9e6e0 45%)', 'Screw drive': 'linear-gradient(90deg,#101114 50%,#d9dce1 50%)', 'Candy heart': 'conic-gradient(#ff2a8c,#25e05a,#1f6cff,#ff2a8c)', 'Glass scribble': '#3a3a3e', 'Iridescent spikes': 'linear-gradient(135deg,#ff4fd8,#3be6ff,#ffd84a)', 'Lavender squiggle': 'linear-gradient(135deg,#c9b9ff,#6a66d6)', 'Chrome spirals': 'linear-gradient(135deg,#dfe6ff,#4b5a8a)', 'Fluffy blob': 'linear-gradient(135deg,#ff6a1f,#ff6ad5,#7ee03a)', 'Prism band': 'conic-gradient(#ff2030,#ffe820,#30ff60,#20d0ff,#b030ff,#ff2030)', 'Holo nut': 'linear-gradient(135deg,#ff6b8a,#ffd27a,#7dffb0,#7ab8ff)', 'Frosted asterisk': 'linear-gradient(135deg,#ff5a3a,#ffd41a 50%,#9a4cff)', 'Stone tablet': 'linear-gradient(135deg,#c4c1ba 50%,#d9c83a 50%)', 'Stone medallion': 'linear-gradient(135deg,#c4c1ba 50%,#3db83a 50%)', 'Stone crescent': 'linear-gradient(135deg,#c4c1ba 50%,#5b48c8 50%)', 'Chrome thorns': 'linear-gradient(135deg,#e8eeff,#ff9ad8 40%,#3f6ed8 60%)', 'Chrome flames': 'linear-gradient(135deg,#9fd8ff,#c0581a 50%,#f2121c 60%)', 'Neon slime': 'linear-gradient(135deg,#e8e4f4,#3dff6e 40%,#10285e 60%)' };
 $('tpls').innerHTML = Object.keys(TEMPLATES).map(n => `<button class="btn btn-sm" data-t="${esc(n)}"><i style="background:${TPL_SW[n]}"></i>${esc(n)}</button>`).join('');
 $('tpls').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { loadTemplate(b.dataset.t); status('Loaded the ' + b.dataset.t + ' template.'); } });
@@ -1330,74 +1325,46 @@ async function addModelFiles(list) {
   try {
     const m = await parseModel(files), rec = { id: 'u' + Date.now().toString(36), t: Date.now(), ...m }; delete rec.tris;
     registerModel(rec); try { await idbDo('readwrite', st => st.put(rec)); } catch (e) { }
-    renderLib(); makeThumbs([rec.id]); renderEditor();
-    const made = addObjects([{ shape: rec.id, rot: [0, 0, 0] }]);
-    status(`Added ${rec.name} (${Math.round(m.tris).toLocaleString()} triangles) to your shape library.`);
+    setShape(rec.id); renderEditor();
+    status(`Added ${rec.name} (${Math.round(m.tris).toLocaleString()} triangles). It is in the Shape list under Your models.`);
   } catch (e) { status('Could not load that model: ' + (e && e.message ? e.message : 'unknown error')); }
 }
 async function deleteModel(id) {
   try { await idbDo('readwrite', st => st.delete(id)); } catch (e) { }
   const i = UP_IDS.indexOf(id); if (i >= 0) UP_IDS.splice(i, 1);
-  const n = S.objects.length; S.objects = S.objects.filter(o => o.shape !== id); if (S.objects.length !== n) { sel = null; rebuildAll(); commit(); }
-  delete SH[id]; renderLib(); renderEditor(); status('Removed the model from your library.');
+  let hit = false; for (const o of S.objects) if (o.shape === id) { o.shape = 'sphere'; hit = true; } if (hit) { rebuildAll(); commit(); }
+  delete SH[id]; renderEditor(); status('Removed the model.');
 }
-function renderLib() {
-  const tile = (id, up) => `<div class="lt${up ? ' up' : ''}"><button data-sh="${id}" title="Add ${up ? '' : 'a '}${esc(SH[id].name.toLowerCase())}"><span class="ph2" id="th-${id}"></span>${esc(SH[id].name)}</button>${up ? `<button class="del" data-del="${id}" title="Remove ${esc(SH[id].name)} from the library" aria-label="Remove ${esc(SH[id].name)}">×</button>` : ''}</div>`;
-  $('lib').innerHTML = `<div class="lt"><button class="addm" id="addModel" title="Upload a 3D model: GLB, GLTF, OBJ, STL, PLY or FBX"><span class="ph2 plus">+</span>Upload model</button></div>` + UP_IDS.map(id => tile(id, true)).join('') + SHAPE_IDS.map(id => tile(id, false)).join('');
-  for (const id of allShapes()) { const u = thumbCache.get(id); const ph = $('th-' + id); if (u && ph) { const img = new Image(); img.alt = ''; img.src = u; ph.replaceWith(img); } }
-}
-const thumbCache = new Map();
-$('lib').addEventListener('click', e => {
-  if (e.target.closest('#addModel')) { $('modelFile').click(); return; }
-  const d = e.target.closest('[data-del]'); if (d) { deleteModel(d.dataset.del); return; }
-  const b = e.target.closest('[data-sh]'); if (!b) return; setShape(b.dataset.sh);
-});
 function setShape(id) {
-  const o = S.objects[0], sh = SH[id], up = sh.up ? { rot: [0, 0, 0] } : sh.rig ? { rot: [...sh.rot], anim: sh.anim } : o && o.anim === 'drive' ? { anim: 'turn' } : {};
+  const o = S.objects.find(x => x.id === sel) || S.objects[0], sh = SH[id]; if (!sh) return; const up = sh.up ? { rot: [0, 0, 0] } : sh.rig ? { rot: [...sh.rot], anim: sh.anim } : o && o.anim === 'drive' ? { anim: 'turn' } : {};
   if (!o) { addObjects([{ shape: id, ...up }], true); return; }
   if (o.shape === id) return;
-  Object.assign(o, { shape: id, amount: .5, thick: .5, pos: [0, 0, 0], ...up }); buildVisual(o); sel = o.id; attachGizmo(); renderList(); renderEditor(); commit();
+  Object.assign(o, { shape: id, amount: .5, thick: .5, ...up }); buildVisual(o); sel = o.id; attachGizmo(); renderList(); renderEditor(); commit();
   if (S.autofit) refit(true, true);
 }
 $('modelFile').addEventListener('change', e => { addModelFiles(e.target.files); e.target.value = ''; });
 document.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === 'file')) e.preventDefault(); });
 document.addEventListener('drop', e => { const fs = [...(e.dataTransfer?.files || [])]; if (fs.some(f => MODEL_EXT.test(f.name))) { e.preventDefault(); addModelFiles(fs); } });
-renderLib();
 const EXAMPLES = ['prism acrylic ring', 'holo frosted glass hex nut', 'red frosted resin gear', 'carved stone tablet', 'liquid chrome flames', 'chrome thorn web', 'neon slime web', 'fluffy pink donut', 'a spinning glass knot', 'iridescent spiky ball', 'big chrome coil, floating', 'lavender squiggle', 'speckled gem, tumbling'];
 $('examples').innerHTML = EXAMPLES.map(x => `<button class="btn btn-sm" data-x="${esc(x)}">${esc(x)}</button>`).join('');
 $('examples').addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (b) { $('prompt').value = b.dataset.x; $('prompt').focus(); } });
 
-// thumbnails rendered once, in idle slices
-function makeThumbs(ids = allShapes()) {
-  let tr; try { tr = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch (e) { return; }
-  tr.setSize(96, 96, false); tr.toneMapping = THREE.ACESFilmicToneMapping; tr.outputColorSpace = THREE.SRGBColorSpace;
-  const ts = new THREE.Scene(), pm = new THREE.PMREMGenerator(tr); ts.environment = pm.fromScene(envScene('chrome'), .03).texture;
-  const cam = new THREE.PerspectiveCamera(30, 1, .1, 50); cam.position.set(0, 1.2, 4.6); cam.lookAt(0, 0, 0);
-  const mat = new THREE.MeshPhysicalMaterial({ color: '#c9d3f5', metalness: 1, roughness: .25 }); let i = 0;
-  const step = () => {
-    if (i >= ids.length) { tr.dispose(); return; }
-    const id = ids[i++]; if (!SH[id]) { step(); return; } const tg = getGeo({ shape: id, amount: .5, thick: .5, seed: .42 }, true), m = new THREE.Mesh(tg.userData.thumb || tg, mat); m.rotation.set(.35, .6, 0); ts.add(m);
-    tr.setClearColor(0, 0); tr.render(ts, cam); ts.remove(m);
-    const url = tr.domElement.toDataURL(); thumbCache.set(id, url); const ph = $('th-' + id); if (ph) { const img = new Image(); img.alt = ''; img.src = url; ph.replaceWith(img); }
-    window.requestIdleCallback ? requestIdleCallback(step, { timeout: 250 }) : setTimeout(step, 30);
-  };
-  step();
-}
 
 /* =================== UI: object list + editor =================== */
 function swatchFor(o) { return o.finish === 'irid' ? 'linear-gradient(135deg,#ff4fd8,#3be6ff,#ffd84a)' : o.finish === 'lavender' ? 'linear-gradient(135deg,#c9b9ff,#ffc3a0)' : o.finish === 'pearl' ? 'linear-gradient(135deg,#7da2e8,#8ee0b0)' : o.finish === 'glass' ? 'linear-gradient(135deg,#fff,#666)' : esc(o.color); }
-function renderList() { $('lib').querySelectorAll('[data-sh]').forEach(b => b.classList.toggle('on', b.dataset.sh === S.objects[0]?.shape)); }
+function renderList() { }
 function select(id) { sel = id; attachGizmo(); renderList(); renderEditor(); }
 
 const rowR = (k, label, min, max, step, val, fmt = v => (+v).toFixed(2)) => `<div class="row"><label for="e-${k}">${label}</label><input class="range range-primary range-xs" type="range" id="e-${k}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${val}"><output>${fmt(val)}</output></div>`;
 const opt = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(typeof v === 'string' ? v : v.name)}</option>`).join('');
+const shapeRow = cur => `<div class="row full"><label for="e-shape">Shape</label><select class="select select-sm" id="e-shape" data-k="shape">${cur ? '' : '<option value="" selected disabled>Choose a shape…</option>'}<optgroup label="Shapes">${opt(Object.fromEntries(SHAPE_IDS.map(i => [i, SH[i].name])), cur)}</optgroup><optgroup label="Your models">${opt(Object.fromEntries(UP_IDS.map(i => [i, SH[i].name])), cur)}<option value="__upload">Upload a model…</option></optgroup></select></div>`;
 function renderEditor(light) {
   const o = S.objects.find(x => x.id === sel) || S.objects[0];
-  if (!o) { $('ed').innerHTML = '<p class="empty">Pick a shape from the library above.</p>'; return; }
+  if (!o) { $('ed').innerHTML = shapeRow('') + '<p class="empty">Pick a shape to start.</p>'; return; }
   if (light) { for (const el of $('ed').querySelectorAll('[data-k]')) { const k = el.dataset.k; let v; if (k.startsWith('pos')) v = o.pos[+k[3]]; else if (k.startsWith('rot')) v = o.rot[+k[3]]; else v = o[k]; if (v === undefined || document.activeElement === el) continue; el.value = v; const out = (el.closest('.row') || el.parentElement).querySelector('output'); if (out) out.textContent = k.startsWith('rot') ? Math.round(v) + '°' : (+v).toFixed(2); } return; }
   const s = SH[o.shape];
   $('ed').innerHTML = `
-    <div class="row full"><label for="e-shape">Shape</label><select class="select select-sm" id="e-shape" data-k="shape">${opt(Object.fromEntries(allShapes().map(i => [i, SH[i].name])), o.shape)}</select></div>
+    ${shapeRow(o.shape)}${SH[o.shape]?.up ? `<div class="row full"><label></label><button class="btn btn-sm" type="button" id="e-delmodel" title="Remove ${esc(SH[o.shape].name)} from this browser">Remove this model</button></div>` : ''}
     <div class="row full"><label for="e-finish">Finish</label><select class="select select-sm" id="e-finish" data-k="finish">${opt(FIN, o.finish)}</select></div>
     <div class="row full"><label for="e-color">${o.finish === 'glass' ? 'Glass tint' : o.finish === 'fur' || o.finish === 'satin' || o.finish === 'steel' || o.finish === 'gold' || o.finish === 'speckle' ? 'Colour' : 'Tint'}</label><input type="color" id="e-color" data-k="color" value="${esc(o.color)}"></div>
     ${rowR('fx', FIN[o.finish].fxLabel, 0, 1, .01, o.fx)}
@@ -1408,10 +1375,13 @@ function renderEditor(light) {
     ${rowR('rot0', 'Tilt X', -180, 180, 1, o.rot[0], v => Math.round(v) + '°')}${rowR('rot1', 'Turn Y', -180, 180, 1, o.rot[1], v => Math.round(v) + '°')}${rowR('rot2', 'Roll Z', -180, 180, 1, o.rot[2], v => Math.round(v) + '°')}
     <p class="note">Motion is set under Animation.</p>`;
   animUI();
+  const dm = $('e-delmodel'); if (dm) dm.onclick = () => deleteModel(o.shape);
   const rr = $('e-reroll'); if (rr) rr.onclick = () => { o.seed = Math.random(); buildVisual(o); commit(); };
 }
 $('ed').addEventListener('input', e => {
-  const el = e.target, k = el.dataset.k; if (!k) return; const o = S.objects.find(x => x.id === sel) || S.objects[0]; if (!o) return;
+  const el = e.target, k = el.dataset.k; if (!k) return; const o = S.objects.find(x => x.id === sel) || S.objects[0];
+  if (k === 'shape') { if (el.value === '__upload') { el.value = o ? o.shape : ''; $('modelFile').click(); } else setShape(el.value); return; }
+  if (!o) return;
   let v = el.type === 'range' ? +el.value : el.value;
   if (k.startsWith('pos')) o.pos[+k[3]] = v; else if (k.startsWith('rot')) o.rot[+k[3]] = v; else o[k] = v;
   if (k === 'finish') { o.color = v === 'fur' ? FUR_COLS[Math.random() * FUR_COLS.length | 0] : FIN[v].color; }
@@ -1638,14 +1608,14 @@ $('vid').onclick = () => {
 };
 
 /* =================== boot =================== */
-await loadUploads(); renderLib();
+await loadUploads(); renderEditor();
 let saved = null; try { saved = JSON.parse(localStorage.getItem('threed') || 'null'); } catch (e) { }
 if (saved && Array.isArray(saved.objects) && STYLES[saved.style]) { if (saved.customBg && !saved.bgMode) { saved.bgMode = 'solid'; saved.bg1 = saved.bg; } if (saved.lofi && !saved.look) saved.look = 'lofi'; S = { ...DEF_SCENE(), ...saved, objects: saved.objects.filter(o => SH[o.shape] && FIN[o.finish]).slice(0, MAX_OBJ) }; migrateAnim(S); applyEnv(); syncScene(); renderStyles(); rebuildAll(); commit(); }
 else { applyStyleSettings('irid'); S.objects = [newObj({ shape: 'blob', finish: 'irid', amount: .6, size: 1.7, pos: [0, 0, 0], rot: [0, 0, 0], phase: 0 })]; sel = null; rebuildAll(); commit(); }
 playUI();
 $('loading').remove();
 requestAnimationFrame(tick);
-setTimeout(makeThumbs, 400);
+
 
 /* =================== panel chrome =================== */
 function togglePanel(show = document.body.classList.contains('nopanel')) { document.body.classList.toggle('nopanel', !show); $('hide').setAttribute('aria-expanded', show); }

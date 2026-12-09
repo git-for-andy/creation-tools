@@ -16,7 +16,6 @@ window.TIPS = {
   '#gizmo [data-m="scale"]': 'Drag the handles on the selected object to resize it.',
 
   // Style
-  '#styles [data-s]': 'A complete look: finish, lighting, background and grain together. Your shapes stay as they are.',
 
   // Create
   '#create': 'Builds a shape from your description, adding it to the scene.',
@@ -25,7 +24,7 @@ window.TIPS = {
   '#tpls [data-t]': 'A ready-made scene. Replaces what is on the canvas.',
 
   // Object
-  'label[for="e-shape"]': 'The 3D form of the selected object.',
+  'label[for="e-shape"]': 'The 3D form of the selected object. Your uploaded models are at the bottom of the list, with Upload a model… to add a GLB, GLTF, OBJ, STL, PLY or FBX file.',
   'label[for="e-finish"]': 'The material the object is made of: glass, chrome, stone, fur and so on.',
   'label[for="e-color"]': 'Tints the object\'s material.',
   'label[for="e-fx"]': 'The finish\'s own special effect, such as the rainbow split of glass or the roughness of steel. Its name changes with the finish.',

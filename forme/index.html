@@ -36,7 +36,6 @@ body.lightbg .brand{color:var(--color-neutral)}
 .row output:focus{outline:2px solid var(--color-base-content);outline-offset:2px;background:var(--color-base-300)}
 input[type=color]{width:100%;height:36px}
 .row2{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
-.styles{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .style{display:flex;flex-direction:column;gap:4px;padding:3px;border-radius:var(--radius-box);background:none;border:1px solid transparent;text-align:left;font:500 12px/1.2 inherit;font-family:inherit;color:var(--mute);cursor:pointer}
 .style i{display:block;aspect-ratio:1;border-radius:var(--radius-field);border:1px solid var(--line)}
 .style span{padding:0 2px 2px}
@@ -94,9 +93,6 @@ aside .obj .btn{--size:1.75rem;font-size:11px;padding:0 8px}
     <p class="fitchk resn" id="resNote"></p>
   </header>
   <p class="sub">Drag to orbit. Scroll or pinch to zoom.</p>
-  <details class="collapse collapse-arrow"><summary class="collapse-title">Style</summary><div class="collapse-content">
-    <div class="styles" id="styles"></div>
-  </div></details>
   <details class="collapse collapse-arrow"><summary class="collapse-title">Create</summary><div class="collapse-content">
     <textarea class="textarea textarea-sm" id="prompt" placeholder="e.g. a fluffy pink donut, spinning slowly"></textarea>
     <div class="row2"><button id="create" class="btn btn-sm btn-primary pri">Make it</button><button class="btn btn-sm" id="createNew" hidden>Start new scene</button></div>
@@ -105,8 +101,7 @@ aside .obj .btn{--size:1.75rem;font-size:11px;padding:0 8px}
     <p class="note" id="pmsg"></p>
   </div></details>
   <details class="collapse collapse-arrow"><summary class="collapse-title">Templates</summary><div class="collapse-content"><div class="tpls" id="tpls"></div></div></details>
-  <details class="collapse collapse-arrow"><summary class="collapse-title">Shape library</summary><div class="collapse-content"><div class="lib" id="lib"></div><input type="file" id="modelFile" accept=".glb,.gltf,.bin,.obj,.mtl,.stl,.ply,.fbx,.png,.jpg,.jpeg,model/gltf-binary,model/gltf+json,model/stl,model/obj" multiple hidden><p class="note">Upload a GLB, GLTF, OBJ, STL, PLY or FBX file, or drop one on the page. Uploads stay in this browser.</p></div></details>
-  <details class="collapse collapse-arrow"><summary class="collapse-title">Object</summary><div class="collapse-content"><div id="ed"></div></div></details>
+  <details class="collapse collapse-arrow"><summary class="collapse-title">Object</summary><div class="collapse-content"><div id="ed"></div><input type="file" id="modelFile" accept=".glb,.gltf,.bin,.obj,.mtl,.stl,.ply,.fbx,.png,.jpg,.jpeg,model/gltf-binary,model/gltf+json,model/stl,model/obj" multiple hidden></div></details>
   <details class="collapse collapse-arrow" id="animSec"><summary class="collapse-title">Animation</summary><div class="collapse-content">
       <div class="motions" id="motions" role="group" aria-label="Motion"></div>
       <div class="row full" id="dirRow"><span class="lbl">Direction</span><div class="seg" id="spinDir" role="group" aria-label="Direction"><button class="btn btn-sm" data-v="-1">↺ Left</button><button class="btn btn-sm" data-v="1">↻ Right</button></div></div>
@@ -162,8 +157,8 @@ aside .obj .btn{--size:1.75rem;font-size:11px;padding:0 8px}
       <div class="row2"><button class="btn btn-sm" id="vid">Record video</button></div>
   </div></details>
 </aside>
-<script type="module" src="./app.js?v=20261208a"></script>
-<script src="tips.js?v=1"></script>
+<script type="module" src="./app.js?v=20261209a"></script>
+<script src="tips.js?v=2"></script>
 <script src="tip.js?v=1"></script>
 </body>
 </html>
