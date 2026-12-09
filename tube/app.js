@@ -797,7 +797,7 @@ function syncUI() {
   $('tcol').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tc === S.txt.color)); $('tcolPick').value = S.txt.color;
   $('txt').value = S.txt.text;
   $('lcol').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.lc === S.logo.color)); $('lcolPick').value = S.logo.color;
-  $('logoName').textContent = LOGO && S.logo.show ? LOGO.name : ''; $('lcolLine').hidden = S.logo.paint !== 'solid'; $('sweepBox').hidden = S.logo.anim !== 'sweep';
+  $('logoName').textContent = LOGO && S.logo.show ? LOGO.name : ''; $('lcolLine').hidden = S.logo.paint !== 'solid'; $('sweepBox').hidden = S.logo.anim !== 'sweep'; $('animName').textContent = S.logo.anim === 'sweep' && S.logo.show ? 'Sweep' : 'Still'; $('animHint').hidden = S.logo.anim === 'sweep';
   const pn = (PRESET[S.preset] || { name: 'Custom' }).name; $('preName').textContent = pn; $('preSmall').textContent = pn;
   $('srcName').textContent = media() ? srcName : (SAMPLES.find(s => s.id === S.src.sample) || SAMPLES[0]).name;
   $('rorName').textContent = S.ror.mode === 'off' ? '' : S.ror.mode === 'replace' ? 'Generator' : S.ror.mode === 'blend' ? 'Screened in' : 'Mask';

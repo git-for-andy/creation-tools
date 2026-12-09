@@ -46,6 +46,16 @@
 
   <details class="collapse collapse-arrow" open><summary class="collapse-title">Presets <small class="badge badge-ghost badge-sm" id="preSmall"></small></summary><div class="collapse-content"><div class="chips" id="presets"></div></div></details>
 
+  <details class="collapse collapse-arrow" open><summary class="collapse-title">Animation <small class="badge badge-ghost badge-sm" id="animName"></small></summary><div class="collapse-content">
+    <div class="line"><span>Logo motion</span><div class="seg" data-k="logo.anim"><button class="btn btn-sm" data-v="still">Still</button><button class="btn btn-sm" data-v="sweep">Sweep</button></div></div>
+    <div id="sweepBox" hidden>
+      <div class="line"><span>Bands</span><div class="seg" data-k="logo.bands"><button class="btn btn-sm" data-v="classic">Classic</button><button class="btn btn-sm" data-v="rainbow">Rainbow</button><button class="btn btn-sm" data-v="logo">Logo colour</button></div></div>
+      <div id="sweepRows"></div>
+      <p class="note">Colour bands race in, the logo flies in on them and settles, then the bands wipe across it and leave. Pairs well with the Neon flare preset.</p>
+    </div>
+    <p class="note" id="animHint">Sweep animates your SVG logo from the Logo section, or the sample bolt if you have not added one.</p>
+  </div></details>
+
   <details class="collapse collapse-arrow"><summary class="collapse-title">Source <small class="badge badge-ghost badge-sm" id="srcName">Sample</small></summary><div class="collapse-content">
     <div class="line"><span>Samples</span><div class="sw" id="samples"></div></div>
     <div class="btns"><button class="btn btn-sm" id="open2">Open image or video…</button><button class="btn btn-sm" id="vidPlay" hidden>Pause clip</button></div>
@@ -71,12 +81,6 @@
     <div class="line" id="lcolLine"><span>Fill</span><div class="sw" id="lcol"></div><input type="color" id="lcolPick" aria-label="Custom logo colour"></div>
     <div class="line"><span>Behind</span><div class="seg" data-k="logo.bg"><button class="btn btn-sm" data-v="picture">Picture</button><button class="btn btn-sm" data-v="black">Black</button></div></div>
     <div id="logoRows"></div>
-    <div class="line"><span>Animation</span><div class="seg" data-k="logo.anim"><button class="btn btn-sm" data-v="still">Still</button><button class="btn btn-sm" data-v="sweep">Sweep</button></div></div>
-    <div id="sweepBox" hidden>
-      <div class="line"><span>Bands</span><div class="seg" data-k="logo.bands"><button class="btn btn-sm" data-v="classic">Classic</button><button class="btn btn-sm" data-v="rainbow">Rainbow</button><button class="btn btn-sm" data-v="logo">Logo colour</button></div></div>
-      <div id="sweepRows"></div>
-      <p class="note">Colour bands race in, the logo flies in on them and settles, then the bands wipe across it and leave. Pairs well with the Neon flare preset.</p>
-    </div>
     <p class="note">Drop an SVG anywhere to use it as the logo. It runs through the whole chain, so it is as sharp as the signal's line count.</p>
   </div></details>
 
@@ -141,7 +145,7 @@
   </div></details>
 </aside>
 <script src="hex.js?v=1"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 <script src="tips.js?v=3"></script>
 <script src="tip.js?v=1"></script>
 </body>
