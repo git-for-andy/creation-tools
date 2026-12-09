@@ -286,11 +286,15 @@ def('nut', 'Hex nut', 'Hole size', 'Height', o => {
   // bearing faces
   for (const sg of [1, -1]) parts.push(gridGeo(144, 1, (u, v) => { const t = u * TAU, r = rCs + v * (rc - rCs); return [Math.cos(t) * r, Math.sin(t) * r, sg * H, 0, 0, sg]; }));
   // threaded bore with countersunk mouths
-  const prof = x => { x -= Math.floor(x); return x < .25 ? 0 : x < .5625 ? (x - .25) / .3125 : x < .6875 ? 1 : 1 - (x - .6875) / .3125; };
-  const R = (t, z) => Math.max(rMin + (rMaj - rMin) * prof(z / P - t / TAU), rCs - (H - Math.abs(z)) * cs);
-  const NZ = Math.round(5.2 * 56);
-  parts.push(gridGeo(144, NZ, (u, v) => {
-    const t = u * TAU, z = (v * 2 - 1) * H, r = R(t, z), e = 1e-4;
+  // thread profile: root, flank, crest, flank, with every corner rounded (ease u - sin(2πu)/2π keeps the flanks steep)
+  const ease = u => u - Math.sin(TAU * u) / TAU, prof = x => { x -= Math.floor(x); return x < .25 ? 0 : x < .5625 ? ease((x - .25) / .3125) : x < .6875 ? 1 : 1 - ease((x - .6875) / .3125); };
+  // where the thread meets the countersunk mouth, blend the two (soft max) so the join is a smooth curve, not a sawtooth
+  const smax = (x, y, kk) => (x + y + Math.sqrt((x - y) ** 2 + kk * kk)) / 2;
+  const R = (t, z) => smax(rMin + (rMaj - rMin) * prof(z / P - t / TAU), rCs - (H - Math.abs(z)) * cs, P * .12);
+  // the grid follows the helix (z rises one pitch per turn along u), so crests run along grid lines instead of stepping across them
+  const s0 = -H / P - 1, s1 = H / P, NS = Math.round((s1 - s0) * 64);
+  parts.push(gridGeo(288, NS, (u, v) => {
+    const t = u * TAU, z = clamp(P * (s0 + v * (s1 - s0) + u), -H, H), r = R(t, z), e = 1e-4;
     const dt = new V3(-Math.sin(t) * r + Math.cos(t) * (R(t + e, z) - R(t - e, z)) / (2 * e), Math.cos(t) * r + Math.sin(t) * (R(t + e, z) - R(t - e, z)) / (2 * e), 0);
     const dr = (R(t, z + e) - R(t, z - e)) / (2 * e), dz = new V3(Math.cos(t) * dr, Math.sin(t) * dr, 1), n = dt.cross(dz).normalize();
     if (n.x * Math.cos(t) + n.y * Math.sin(t) > 0) n.negate();
