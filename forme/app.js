@@ -294,8 +294,8 @@ def('clip', 'Bread clip', 'Thickness', null, o => {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nm, 3)); g.setIndex(I); return g;
 });
 // Hoffman H logo, from the owner's OBJ: two parts kept apart so the H stays still while the ring moves around it.
-// hlogo.bin holds each part as Int16 positions and normals (scaled to a unit sphere) and Uint16 triangle indices, H first.
-const HLOGO = await fetch(new URL('hlogo.bin', import.meta.url)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
+// hlogo.js holds (as base64) each part as Int16 positions and normals (scaled to a unit sphere) and Uint16 triangle indices, H first.
+const HLOGO = await import('./hlogo.js').then(m => Uint8Array.from(atob(m.default), c => c.charCodeAt(0)).buffer).catch(() => null);
 if (HLOGO) {
   const parts = [], dv = new DataView(HLOGO); let off = 4;
   for (let k = 0; k < 2; k++) { const nv = dv.getUint32(off, true), ni = dv.getUint32(off + 4, true); off += 8;
