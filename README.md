@@ -4,7 +4,7 @@ Live at https://git-for-andy.github.io/creation-tools/ — each tool has its own
 
 ## Forme
 
-A browser studio for stylised 3D objects: 16 materials (iridescent, dispersion glass, chrome, fur, carved stone, limestone, neon slime, prism acrylic, holo glass, frosted resin and more), templates, 50 shapes in the Object section's Shape list (including an animated screw and Phillips bit, a worn stone pill stamped on both faces and a bread-bag clip) plus your own uploaded models, an Animation section with 16 motions (turntable, step turn, spin, flip, sway, rock, float, bounce, jelly, pendulum and more), backgrounds, lighting, grain, floor reflections and shadows, plus PNG and seamless-loop video export.
+A browser studio for stylised 3D objects: 16 materials (iridescent, dispersion glass, chrome, fur, carved stone, limestone, neon slime, prism acrylic, holo glass, frosted resin and more), templates, 51 shapes in the Object section's Shape list (including an animated screw and Phillips bit, a worn stone pill stamped on both faces, a bread-bag clip and the Hoffman H logo, whose ring moves around a still H) plus your own uploaded models, an Animation section with 16 motions (turntable, step turn, spin, flip, sway, rock, float, bounce, jelly, pendulum and more), backgrounds, lighting, grain, floor reflections and shadows, plus PNG and seamless-loop video export.
 
 Lives in `forme/`. Open `forme/index.html` through any static web server (it uses ES modules, so opening the file directly from disk won't work), or visit the GitHub Pages site for this repository.
 
