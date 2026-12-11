@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-app="shard">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shard</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="allo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="ui.css?v=4">
+<style>
+/* Shard: only what the shared ui.css doesn't cover */
+#cv{touch-action:none;cursor:grab;background:var(--color-base-300)}
+#cv.drag{cursor:grabbing}
+.pbar #play{min-width:84px}
+.pal{width:44px;height:22px;border-radius:6px;border:1px solid var(--line);cursor:pointer;padding:0}
+.pal.on{outline:2px solid var(--color-primary);outline-offset:2px}
+#inks{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="brand">SHARD</div>
+  <div id="frame"><canvas id="cv" aria-label="Shard preview. Drag to turn the crystal."></canvas></div>
+  <p class="st" id="st" role="status"></p>
+</div>
+<button id="show" class="btn btn-sm">Show <kbd class="kbd kbd-xs">H</kbd></button>
+
+<aside class="glass" id="panel" aria-label="Shard controls">
+  <header class="ph"><b>Shard</b>
+    <span class="hist"><button class="btn btn-sm" id="undo" title="Undo (Ctrl+Z)" disabled>↶ Undo</button><button class="btn btn-sm" id="redo" title="Redo (Ctrl+Shift+Z)" disabled>Redo ↷</button></span>
+    <button class="btn btn-sm btn-ghost" id="hide" title="Hide the panel">Hide <kbd class="kbd kbd-xs">H</kbd></button>
+    <div class="pbar"><button id="play" class="btn btn-sm btn-primary pri" aria-pressed="false">Pause</button><div class="seg" data-k="anim.motion" role="group" aria-label="Motion"><button class="btn btn-sm" data-v="still">Still</button><button class="btn btn-sm" data-v="spin">Spin</button><button class="btn btn-sm" data-v="tumble">Tumble</button></div></div>
+  </header>
+  <p class="sub">Drag on the crystal to turn it.</p>
+
+  <details class="collapse collapse-arrow" open><summary class="collapse-title">Crystal</summary><div class="collapse-content">
+    <div id="shapeRows"></div>
+    <div class="btns"><button class="btn btn-sm" id="reseed" title="Shuffles the spikes' directions, lengths and twists">New variation</button><button class="btn btn-sm" id="resetShape" title="Puts the six sliders back to the starting crystal">Reset</button></div>
+  </div></details>
+
+  <details class="collapse collapse-arrow" open><summary class="collapse-title">Colour <small class="badge badge-ghost badge-sm" id="palName"></small></summary><div class="collapse-content">
+    <div class="line"><span>Palette</span><div class="sw" id="pals"></div></div>
+    <div class="line"><span>Inks</span><div class="sw" id="inks"></div></div>
+    <div class="line"><span>Paper</span><div class="sw" id="papers"></div><input type="color" id="paperPick" aria-label="Custom paper colour"></div>
+    <div class="line"><span>Dots</span><div class="seg" data-k="dot" role="group" aria-label="Halftone dot size"><button class="btn btn-sm" data-v="3">Fine</button><button class="btn btn-sm" data-v="6">Medium</button><button class="btn btn-sm" data-v="10">Coarse</button><button class="btn btn-sm" data-v="0">Off</button></div></div>
+  </div></details>
+
+  <details class="collapse collapse-arrow"><summary class="collapse-title">Animation <small class="badge badge-ghost badge-sm" id="animName"></small></summary><div class="collapse-content">
+    <div class="line"><span>Motion</span><div class="seg" data-k="anim.motion" role="group" aria-label="Motion"><button class="btn btn-sm" data-v="still">Still</button><button class="btn btn-sm" data-v="spin">Spin</button><button class="btn btn-sm" data-v="tumble">Tumble</button></div></div>
+    <div id="animRows"></div>
+    <p class="note" id="animNote"></p>
+  </div></details>
+
+  <details class="collapse collapse-arrow"><summary class="collapse-title">Canvas</summary><div class="collapse-content">
+    <div class="row full"><label for="fmt">Shape</label><select class="select select-sm" id="fmt" data-k="fmt"></select></div>
+    <div id="canvasRows"></div>
+  </div></details>
+
+  <details class="collapse collapse-arrow"><summary class="collapse-title">Export</summary><div class="collapse-content">
+    <div class="row full"><label for="size">PNG size</label><select class="select select-sm" id="size"></select></div>
+    <div class="ex"><button class="btn btn-sm btn-primary pri" id="dl">Download PNG</button></div>
+    <p class="note">The crystal is drawn fresh at the export size, tile by tile, and the dots scale with it, so a big print has the same screen as the preview. PNGs are tagged 300 dpi.</p>
+    <div class="row full" style="margin-top:14px"><label for="vsize">Video size</label><select class="select select-sm" id="vsize"></select></div>
+    <div class="row full"><label for="vlen">Length</label><select class="select select-sm" id="vlen"><option value="loop">One loop</option><option value="2">Two loops</option><option value="10">10 s</option><option value="15">15 s</option></select></div>
+    <div class="ex"><button class="btn btn-sm" id="vid">Record video</button></div>
+    <p class="note">The crystal turns exactly once per loop, so a recorded loop plays back without a jump.</p>
+    <p class="note"><kbd class="kbd kbd-xs">Space</kbd> play or pause · <kbd class="kbd kbd-xs">H</kbd> hide panel · <kbd class="kbd kbd-xs">Ctrl</kbd>+<kbd class="kbd kbd-xs">Z</kbd> undo</p>
+  </div></details>
+</aside>
+<script src="hex.js?v=1"></script>
+<script src="tips.js?v=1"></script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<script type="module" src="app.js?v=1"></script>
+<script src="tip.js?v=2"></script>
+</body>
+</html>

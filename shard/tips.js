@@ -1,0 +1,22 @@
+// Shard setting tips: what each setting does to the picture. Read by tip.js.
+window.TIPS = {
+  'label[for="r-c-density"]': 'How many spikes grow out of the crystal, from a sparse star to a dense burst.',
+  'label[for="r-c-height"]': 'How far the spikes reach. Low values give a chunky gem; high values a long, spiky star.',
+  'label[for="r-c-width"]': 'How thick the spikes stay along their length. At 0% they taper to sharp star points; higher values make square-shouldered prism columns.',
+  'label[for="r-c-point"]': 'The length of the pointed tip on each column. At 0% the columns end flat, like cut rods.',
+  'label[for="r-c-cover"]': 'How many of the spikes are shown. Lower it to thin the crystal out to a few lopsided points.',
+  'label[for="r-c-pos"]': 'Turns the crystal round, to pick the angle you see it from. Dragging across the picture does the same.',
+  '#reseed': 'Shuffles the spikes: new directions, lengths and twists, with the same settings.',
+  '.line:has(#pals) > span': 'Five-ink colour ramps. The darkest ink goes in the shadows and the palest on faces turned to the light.',
+  '.line:has(#inks) > span': 'The five inks of the ramp, from shadow to highlight. Changing one makes a custom palette.',
+  '.line:has(#papers) > span': 'The background paper colour behind the crystal.',
+  '.line:has([data-k="dot"]) > span': 'The size of the halftone dots that blend each ink into the next. Off gives smooth gradients instead.',
+  '.line:has([data-k="anim.motion"]) > span': 'Spin turns the crystal once per loop; Tumble also rocks it back and forth. Both loop without a jump.',
+  'label[for="r-anim-loop"]': 'How long one full turn takes, which is also the length of one recorded loop.',
+  'label[for="fmt"]': 'The shape of the picture: square, portrait or landscape.',
+  'label[for="r-view-size"]': 'How large the crystal sits in the frame. It is fitted to the frame automatically, so this only scales it up or down from there.',
+  'label[for="r-view-tilt"]': 'Tips the crystal towards or away from you. Dragging up and down on the picture does the same.',
+  'label[for="size"]': 'The size of the downloaded PNG. Everything is redrawn at that size, so dots and edges stay crisp.',
+  'label[for="vsize"]': 'The size of the recorded video.',
+  'label[for="vlen"]': 'How long the recorded video is. Lengths round to whole loops so the clip loops cleanly.',
+};
