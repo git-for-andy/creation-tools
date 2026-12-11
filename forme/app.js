@@ -293,17 +293,6 @@ def('clip', 'Bread clip', 'Thickness', null, o => {
     if (fn[0] * vn[0] + fn[1] * vn[1] + fn[2] * vn[2] < 0) { I[t + 1] = d; I[t + 2] = c2; } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nm, 3)); g.setIndex(I); return g;
 });
-// Hoffman H logo, from the owner's OBJ: two parts kept apart so the H stays still while the ring moves around it.
-// hlogo.js holds (as base64) each part as Int16 positions and normals (scaled to a unit sphere) and Uint16 triangle indices, H first.
-const HLOGO = await import('./hlogo.js').then(m => Uint8Array.from(atob(m.default), c => c.charCodeAt(0)).buffer).catch(() => null);
-if (HLOGO) {
-  const parts = [], dv = new DataView(HLOGO); let off = 4;
-  for (let k = 0; k < 2; k++) { const nv = dv.getUint32(off, true), ni = dv.getUint32(off + 4, true); off += 8;
-    const pq = new Int16Array(HLOGO, off, nv * 3); off += nv * 6; const nq = new Int16Array(HLOGO, off, nv * 3); off += nv * 6; const ix = new Uint16Array(HLOGO, off, ni); off += ni * 2;
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Float32Array.from(pq, v => v / 32767), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Float32Array.from(nq, v => v / 32767), 3)); g.setIndex(Array.from(ix)); parts.push(g); }
-  def('hlogo', 'Hoffman H', null, null, () => { const [h, ring] = parts.map(g => g.clone()), all = merge([h, ring]); all.computeBoundingSphere(); all.userData.pin = [h, ring]; return all; });
-  Object.assign(SH.hlogo, { pin: true, anim: 'spin', rot: [0, 0, 0] });
-}
 // glass & resin objects
 // grid surface from a function (i, j) -> [x, y, z, nx, ny, nz]; winding follows the given normals
 function gridGeo(nu, nv, f) {
@@ -621,8 +610,8 @@ const geoCache = new Map();
 function getGeo(o, lo) {
   const key = [o.shape, o.amount.toFixed(3), o.thick.toFixed(3), o.seed.toFixed(4), lo ? 1 : 0].join('|');
   if (geoCache.has(key)) return geoCache.get(key);
-  const sh = SH[o.shape] || SH.sphere, raw = sh.make({ ...o, q: lo ? .55 : 1 }), g = sh.rig || sh.pin ? raw : finalize(raw);
-  if (geoCache.size > 60) { const k = geoCache.keys().next().value, old = geoCache.get(k); old.dispose(); (old.userData.parts || old.userData.pin || []).forEach(p => p.dispose()); geoCache.delete(k); }
+  const sh = SH[o.shape] || SH.sphere, raw = sh.make({ ...o, q: lo ? .55 : 1 }), g = sh.rig ? raw : finalize(raw);
+  if (geoCache.size > 60) { const k = geoCache.keys().next().value, old = geoCache.get(k); old.dispose(); (old.userData.parts || []).forEach(p => p.dispose()); geoCache.delete(k); }
   geoCache.set(key, g); return g;
 }
 
@@ -944,7 +933,7 @@ function loadTemplate(name, keepStyle) {
   const t = TEMPLATES[name]; if (!keepStyle) applyStyleSettings(t.style);
   if (t.bg) { S.bgMode = t.bg[0]; [S.bg1, S.bg2, S.bg3] = [t.bg[1], t.bg[2] || t.bg[1], t.bg[3] || t.bg[2] || t.bg[1]]; applyEnv(); syncScene(); }
   if (t.fmt) S.fmt = t.fmt; if (t.loop) S.loop = t.loop; if (t.fmt || t.loop) syncScene();
-  S.objects = fitThree(t.objs).map(o => newObj({ ...o, anim: SH[o.shape].rig || SH[o.shape].pin ? o.anim || SH[o.shape].anim : 'turn', phase: o.phase ?? Math.random(), seed: o.seed ?? Math.random(), color: o.color || FIN[o.finish].color }));
+  S.objects = fitThree(t.objs).map(o => newObj({ ...o, anim: SH[o.shape].rig ? o.anim || SH[o.shape].anim : 'turn', phase: o.phase ?? Math.random(), seed: o.seed ?? Math.random(), color: o.color || FIN[o.finish].color }));
   sel = null; rebuildAll(); commit();
 }
 
@@ -1028,7 +1017,7 @@ function renderFlat() {
   for (const o of S.objects) { const v = vis.get(o.id); if (!v || !v.mesh) continue; const lit = LIT_HUE.has(o.finish), k = lit ? 'lit' : o.color;
     const mode = lit ? 1 : TEX_TONE.has(o.finish) ? 2 : 0, kk = mode + '|' + o.color;
     let m = flatMats.get(kk); if (!m) { m = flatMat(o.color, mode); flatMats.set(kk, m); }
-    for (const mesh of v.rig ? [v.rig.sc, v.rig.bit] : v.pin ? [v.pin.h, v.pin.ring] : [v.mesh]) { keep.push([mesh, mesh.material]); mesh.material = m; } }
+    for (const mesh of v.rig ? [v.rig.sc, v.rig.bit] : [v.mesh]) { keep.push([mesh, mesh.material]); mesh.material = m; } }
   const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(); renderer.setClearColor(0x000000, 0);
   if (flatRT.width !== W || flatRT.height !== H) flatRT.setSize(W, H);
   renderer.setRenderTarget(flatRT); renderer.clear(); renderer.render(scene, rcam); renderer.setRenderTarget(null);
@@ -1139,7 +1128,6 @@ function buildVisual(o) {
   if (gk !== v.gk || mk !== v.mk) {
     if (v.mesh) { v.anim.remove(v.mesh); v.mesh.material.dispose(); if (v.mesh.isInstancedMesh) v.mesh.geometry.dispose(); }
     if (v.rig) { v.anim.remove(v.rig.sc); v.anim.remove(v.rig.bit); v.rig.sc.material.dispose(); v.rig.bit.material.dispose(); v.rig = null; }
-    if (v.pin) { v.root.remove(v.pin.h); v.anim.remove(v.pin.ring); v.pin = null; }
     if (v.picker) { v.anim.remove(v.picker); pickers.splice(pickers.indexOf(v.picker), 1); }
     const geo = getGeo(o, lo), mat = makeMaterial(o.finish, o.color, o.fx);
     if (o.finish === 'fur') {
@@ -1153,11 +1141,6 @@ function buildVisual(o) {
       v.mesh = new THREE.Group(); v.mesh.material = { dispose() {}, userData: {} }; v.rig = { sc, bit }; v.anim.add(sc, bit);
       for (const m of [sc, bit]) m.castShadow = m.receiveShadow = true;
       v.rig.sc.position.y = -RIG_Y0 * RIG_K; v.rig.bit.position.y = (BIT.tE - RIG_Y0) * RIG_K;
-    } else if (geo.userData.pin) {
-      // pinned pair: the H hangs on the root (never animated), the ring rides the animation group, both share one material
-      const [hg, rg] = geo.userData.pin, h = new THREE.Mesh(hg, mat), ring = new THREE.Mesh(rg, mat);
-      for (const m of [h, ring]) m.castShadow = m.receiveShadow = true;
-      v.mesh = new THREE.Group(); v.mesh.material = mat; v.pin = { h, ring }; v.root.add(h); v.anim.add(ring);
     } else { v.mesh = new THREE.Mesh(geo, mat); v.mesh.castShadow = v.mesh.receiveShadow = true; }
     v.anim.add(v.mesh);
     v.picker = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ visible: false })); v.picker.userData.id = o.id; v.anim.add(v.picker); pickers.push(v.picker);
@@ -1217,7 +1200,6 @@ function animate(tt) {
       case 'orbit': a.position.set(Math.cos(dir * ph) * .7, .15 * Math.sin(ph * 2), Math.sin(dir * ph) * .7); break;
       case 'bounce': a.position.y = Math.abs(Math.sin(ph / 2)) * .6 - .3; a.scale.set(1, 1 - .08 * Math.cos(ph), 1); break;
     }
-    if (v.pin) a.position.set(0, 0, 0);   // the ring may turn, flip or pulse, but stays centred on the H
     if (v.rig) { // the screw-and-bit's own moving parts
       const f = n * tt / L, p = rigPose(f - Math.floor(f), o.anim === 'drive');
       v.rig.sc.rotation.y = p.scA; v.rig.sc.position.y = (p.rise - RIG_Y0) * RIG_K;
@@ -1393,7 +1375,7 @@ async function deleteModel(id) {
   delete SH[id]; renderEditor(); status('Removed the model.');
 }
 function setShape(id) {
-  const o = S.objects.find(x => x.id === sel) || S.objects[0], sh = SH[id]; if (!sh) return; const up = sh.up ? { rot: [0, 0, 0] } : sh.rig || sh.pin ? { rot: [...sh.rot], anim: sh.anim } : o && o.anim === 'drive' ? { anim: 'turn' } : {};
+  const o = S.objects.find(x => x.id === sel) || S.objects[0], sh = SH[id]; if (!sh) return; const up = sh.up ? { rot: [0, 0, 0] } : sh.rig ? { rot: [...sh.rot], anim: sh.anim } : o && o.anim === 'drive' ? { anim: 'turn' } : {};
   if (!o) { addObjects([{ shape: id, ...up }], true); return; }
   if (o.shape === id) return;
   Object.assign(o, { shape: id, amount: .5, thick: .5, ...up }); buildVisual(o); sel = o.id; attachGizmo(); renderList(); renderEditor(); commit();
